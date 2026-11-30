@@ -222,10 +222,8 @@ dependencies {
     "standardImplementation"(libs.review)
     "standardImplementation"(libs.review.ktx)
 
-    // On-device bill text recognition for the IRD Bill Prize scanner (standard flavor only;
-    // ML Kit is proprietary, so F-Droid builds fall back to manual entry)
-    "standardImplementation"(libs.mlkit.text.recognition)
-    "standardImplementation"(libs.mlkit.text.recognition.devanagari)
+    // On-device bill text recognition for the IRD Bill Prize scanner (Tesseract, both flavors)
+    implementation(libs.tesseract4android)
     
     testImplementation(libs.junit)
     testImplementation(libs.androidx.room.testing)

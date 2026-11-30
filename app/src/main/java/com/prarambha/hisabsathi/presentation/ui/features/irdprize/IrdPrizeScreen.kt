@@ -379,13 +379,11 @@ private fun ProgrammeCard(
                     Text("Portal")
                 }
             }
-            if (!canReadText) {
-                Text(
-                    text = "This build can't read bill text (no Google ML Kit). Photos are kept; type the details.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
+            Text(
+                text = "Bills are read on your phone. The first scan downloads the text-reading files (5 MB, once).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         }
     }
 }
