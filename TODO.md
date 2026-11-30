@@ -15,7 +15,7 @@ Full list with priorities: `docs/BANK_SUPPORT.md` → "Roadmap: every Nepali mon
 - [ ] Add chart for existing bank support and templates
 
 ## Parsing & Data Integrity
-- [ ] Fix transaction hash collision issue (add more unique data)
+- [x] Fix transaction hash collision issue: the ID now includes reference, account, balance, merchant and a hash of the full SMS (`ParsedTransaction.generateTransactionId`, legacy hash kept for old rows)
 - [ ] Cleanup deleted hashes older than 6 months
 - [ ] Bulk delete feature
 - [ ] Full rescan option in settings
