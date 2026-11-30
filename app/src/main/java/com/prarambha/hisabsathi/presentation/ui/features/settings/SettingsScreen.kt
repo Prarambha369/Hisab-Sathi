@@ -371,7 +371,7 @@ fun SettingsScreen(
                         },
                         supporting = {
                             Text(
-                                text = "Track VAT/PAN bills for IRD's prize draw",
+                                text = "Scan VAT/PAN bills and enroll them in IRD's prize draw",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

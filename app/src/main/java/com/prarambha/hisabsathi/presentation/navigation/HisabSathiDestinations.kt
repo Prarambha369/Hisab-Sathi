@@ -218,6 +218,9 @@ data class Transactions(
 
 @Serializable object IrdPrize
 
+/** prize.ird.gov.np in-app; [billId] pre-fills the form, [claim] fills the prize-claim form. */
+@Serializable data class IrdPrizePortal(val billId: Long? = null, val claim: Boolean = false)
+
 
 @Serializable object NotificationSettings
 

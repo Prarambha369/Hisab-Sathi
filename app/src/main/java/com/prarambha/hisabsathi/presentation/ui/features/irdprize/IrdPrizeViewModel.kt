@@ -1,5 +1,7 @@
 package com.prarambha.hisabsathi.presentation.ui.features.irdprize
 
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prarambha.hisabsathi.core.Constants
@@ -8,9 +10,14 @@ import com.prarambha.hisabsathi.data.database.entity.IrdBillStatus
 import com.prarambha.hisabsathi.data.database.entity.IrdPaymentMode
 import com.prarambha.hisabsathi.data.database.entity.TransactionEntity
 import com.prarambha.hisabsathi.data.database.entity.TransactionType
+import com.prarambha.hisabsathi.data.irdprize.BillScanner
+import com.prarambha.hisabsathi.data.irdprize.IrdBillPhotoStore
+import com.prarambha.hisabsathi.data.irdprize.IrdProfile
+import com.prarambha.hisabsathi.data.irdprize.IrdProfileStore
 import com.prarambha.hisabsathi.data.repository.IrdBillRepository
 import com.prarambha.hisabsathi.data.repository.TransactionRepository
 import com.prarambha.hisabsathi.domain.irdprize.IrdPrizeRules
+import com.prarambha.hisabsathi.domain.irdprize.NepaliDate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -30,8 +37,14 @@ data class IrdPrizeUiState(
     /** Eligible purchases the user hasn't said anything about yet. */
     val suggestions: List<TransactionEntity> = emptyList(),
     val pending: List<IrdBillEntity> = emptyList(),
-    val uploaded: List<IrdBillEntity> = emptyList()
-)
+    val uploaded: List<IrdBillEntity> = emptyList(),
+    val profile: IrdProfile = IrdProfile()
+) {
+    val profileComplete: Boolean
+        get() = IrdPrizeRules.isValidName(profile.name) &&
+            IrdPrizeRules.isValidMobile(profile.mobile) &&
+            IrdPrizeRules.isValidAddress(profile.address)
+}
 
 /** Form state for the add/edit bill dialog. */
 data class IrdBillForm(
@@ -41,11 +54,18 @@ data class IrdBillForm(
     val sellerPan: String = "",
     val billNumber: String = "",
     val amount: String = "",
+    /** AD, yyyy-mm-dd (what the portal submits). */
     val date: String = LocalDate.now().toString(),
     val paymentMode: IrdPaymentMode = IrdPaymentMode.CASH,
     val status: IrdBillStatus = IrdBillStatus.PENDING,
     val couponNumber: String = "",
-    val createdAt: LocalDateTime? = null
+    val fiscalYearCode: String = "",
+    val photoPath: String? = null,
+    /** Photo stored with the saved bill, so a replaced-but-unsaved photo can be cleaned up. */
+    val savedPhotoPath: String? = null,
+    val createdAt: LocalDateTime? = null,
+    /** Shown after a scan: what was read automatically. */
+    val scanNote: String? = null
 ) {
     val parsedAmount: BigDecimal? get() = amount.trim().toBigDecimalOrNull()
     val parsedDate: LocalDate? get() = try {
@@ -53,10 +73,15 @@ data class IrdBillForm(
     } catch (e: DateTimeParseException) {
         null
     }
-    val panError: Boolean get() = !IrdPrizeRules.isValidPanOrBlank(sellerPan)
+    val bsDateLabel: String? get() = parsedDate?.let { NepaliDate.toBs(it) }?.let { "$it BS" }
+    val panError: Boolean get() = sellerPan.isNotEmpty() && !IrdPrizeRules.isValidPan(sellerPan)
+    val billNumberError: Boolean get() = billNumber.isNotEmpty() && !IrdPrizeRules.isValidBillNumber(billNumber)
+    val couponError: Boolean get() = couponNumber.isNotEmpty() && !IrdPrizeRules.isValidCoupon(couponNumber)
+    val dateInFuture: Boolean get() = parsedDate?.isAfter(LocalDate.now()) == true
     val canSave: Boolean get() =
-        sellerName.isNotBlank() && parsedAmount != null && parsedDate != null && !panError
-    /** Purchases on or below Rs 100 or before Shrawan 1 2083 don't count. */
+        sellerName.isNotBlank() && parsedAmount != null && parsedDate != null && !dateInFuture &&
+            IrdPrizeRules.isValidPan(sellerPan) && IrdPrizeRules.isValidBillNumber(billNumber) && !couponError
+    /** Purchases under Rs 100 or before Shrawan 1 2083 don't count. */
     val isEligible: Boolean get() {
         val a = parsedAmount ?: return false
         val d = parsedDate ?: return false
@@ -67,6 +92,10 @@ data class IrdBillForm(
 @HiltViewModel
 class IrdPrizeViewModel @Inject constructor(
     private val irdBillRepository: IrdBillRepository,
+    private val billScanner: BillScanner,
+    private val photoStore: IrdBillPhotoStore,
+    private val profileStore: IrdProfileStore,
+    private val savedStateHandle: SavedStateHandle,
     transactionRepository: TransactionRepository
 ) : ViewModel() {
 
@@ -76,13 +105,26 @@ class IrdPrizeViewModel @Inject constructor(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _scanning = MutableStateFlow(false)
+    val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+
+    val canReadText: Boolean get() = billScanner.canReadText
+
+    /** Camera target waiting for the capture result; survives the app being killed behind the camera. */
+    private var pendingCapturePath: String?
+        get() = savedStateHandle[KEY_PENDING_CAPTURE]
+        set(value) {
+            savedStateHandle[KEY_PENDING_CAPTURE] = value
+        }
+
     val uiState: StateFlow<IrdPrizeUiState> = combine(
         transactionRepository.getTransactionsBetweenDates(
             IrdPrizeRules.PROGRAMME_START.atStartOfDay(),
             LocalDateTime.now().plusDays(1)
         ),
-        irdBillRepository.getAllBills()
-    ) { transactions, bills ->
+        irdBillRepository.getAllBills(),
+        profileStore.profile
+    ) { transactions, bills, profile ->
         val linked = bills.mapNotNull { it.transactionId }.toSet()
         val suggestions = transactions
             .asSequence()
@@ -95,9 +137,100 @@ class IrdPrizeViewModel @Inject constructor(
             isLoading = false,
             suggestions = suggestions,
             pending = bills.filter { IrdBillStatus.from(it.status) == IrdBillStatus.PENDING },
-            uploaded = bills.filter { IrdBillStatus.from(it.status) == IrdBillStatus.UPLOADED }
+            uploaded = bills.filter { IrdBillStatus.from(it.status) == IrdBillStatus.UPLOADED },
+            profile = profile
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IrdPrizeUiState())
+
+    // ---- Bill photos ----
+
+    /** Prepares a file for the camera and returns the Uri to hand to TakePicture. */
+    fun createCaptureUri(): Uri {
+        val (path, uri) = photoStore.newCaptureTarget()
+        pendingCapturePath = path
+        return uri
+    }
+
+    fun onPhotoCaptured(success: Boolean) {
+        val path = pendingCapturePath ?: return
+        pendingCapturePath = null
+        if (success && photoStore.hasContent(path)) {
+            handleNewPhoto(path)
+        } else {
+            photoStore.delete(path)
+        }
+    }
+
+    fun onPhotoPicked(uri: Uri?) {
+        uri ?: return
+        viewModelScope.launch {
+            val path = photoStore.importFrom(uri)
+            if (path == null) {
+                _message.value = "Couldn't open that photo"
+            } else {
+                handleNewPhoto(path)
+            }
+        }
+    }
+
+    /** New photo: read it, then open (or update) the form with what was found. */
+    private fun handleNewPhoto(path: String) {
+        val open = _form.value
+        val replaced = open?.photoPath?.takeIf { it != path }
+        val base = open?.copy(photoPath = path) ?: IrdBillForm(photoPath = path)
+        _form.value = base
+        if (open != null && replaced != null && replaced != open.savedPhotoPath) photoStore.delete(replaced)
+        if (!billScanner.canReadText) {
+            _form.value = base.copy(scanNote = "Photo saved. Text reading isn't available in this build; fill in the details.")
+            return
+        }
+        viewModelScope.launch {
+            _scanning.value = true
+            val result = try {
+                billScanner.scan(Uri.fromFile(photoStore.file(path)))
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                null
+            } finally {
+                _scanning.value = false
+            }
+            if (result == null) {
+                _form.value = (_form.value ?: base).copy(scanNote = "Couldn't read the bill; type the details.")
+                return@launch
+            }
+            val current = _form.value ?: base
+            val x = result.extraction
+            if (!result.textFound || !x.foundAnything) {
+                _form.value = current.copy(scanNote = "Couldn't read the bill. Try a sharper, well-lit photo, or type the details.")
+                return@launch
+            }
+            // Only fill fields the user hasn't typed yet.
+            _form.value = current.copy(
+                sellerName = current.sellerName.ifBlank { x.sellerName.orEmpty() },
+                sellerPan = current.sellerPan.ifBlank { x.sellerPan.orEmpty() },
+                billNumber = current.billNumber.ifBlank { x.billNumber.orEmpty() },
+                amount = current.amount.ifBlank { x.amount?.stripTrailingZeros()?.toPlainString().orEmpty() },
+                date = if (current.id == 0L && current.transactionId == null && x.billDate != null) {
+                    x.billDate.toString()
+                } else {
+                    current.date
+                },
+                scanNote = buildString {
+                    append(if (x.usedAi) "Read by text recognition + on-device AI." else "Read by text recognition.")
+                    x.billDateBs?.let { append(" Bill date $it BS.") }
+                    append(" Check every field against the bill before enrolling.")
+                }
+            )
+        }
+    }
+
+    fun removePhotoFromForm() {
+        val f = _form.value ?: return
+        if (f.photoPath != f.savedPhotoPath) photoStore.delete(f.photoPath)
+        _form.value = f.copy(photoPath = null, scanNote = null)
+    }
+
+    // ---- Form ----
 
     fun startNewBill() {
         _form.value = IrdBillForm()
@@ -126,6 +259,9 @@ class IrdPrizeViewModel @Inject constructor(
             paymentMode = IrdPaymentMode.from(bill.paymentMode),
             status = IrdBillStatus.from(bill.status),
             couponNumber = bill.couponNumber.orEmpty(),
+            fiscalYearCode = bill.fiscalYearCode.orEmpty(),
+            photoPath = bill.photoPath,
+            savedPhotoPath = bill.photoPath,
             createdAt = bill.createdAt
         )
     }
@@ -135,6 +271,9 @@ class IrdPrizeViewModel @Inject constructor(
     }
 
     fun dismissForm() {
+        val f = _form.value
+        // A photo taken but never saved with the bill isn't needed.
+        if (f != null && f.photoPath != f.savedPhotoPath) photoStore.delete(f.photoPath)
         _form.value = null
     }
 
@@ -144,23 +283,27 @@ class IrdPrizeViewModel @Inject constructor(
         val date = f.parsedDate ?: return
         if (!f.canSave) return
         viewModelScope.launch {
+            val previousPhoto = if (f.id != 0L) irdBillRepository.getBillById(f.id)?.photoPath else null
             irdBillRepository.saveBill(
                 IrdBillEntity(
                     id = f.id,
                     transactionId = f.transactionId,
                     sellerName = f.sellerName.trim(),
-                    sellerPan = f.sellerPan.trim().ifBlank { null },
-                    billNumber = f.billNumber.trim().ifBlank { null },
+                    sellerPan = f.sellerPan.trim(),
+                    billNumber = f.billNumber.trim(),
                     amount = amount,
                     purchaseDate = date.atStartOfDay(),
                     paymentMode = f.paymentMode.name,
                     status = f.status.name,
                     couponNumber = f.couponNumber.trim().ifBlank { null },
+                    fiscalYearCode = f.fiscalYearCode.trim().ifBlank { null },
+                    photoPath = f.photoPath,
                     createdAt = f.createdAt ?: LocalDateTime.now()
                 )
             )
+            if (previousPhoto != null && previousPhoto != f.photoPath) photoStore.delete(previousPhoto)
             _form.value = null
-            _message.value = if (f.status == IrdBillStatus.UPLOADED) "Marked as uploaded" else "Bill saved"
+            _message.value = if (f.status == IrdBillStatus.UPLOADED) "Marked as enrolled" else "Bill saved"
         }
     }
 
@@ -183,16 +326,29 @@ class IrdPrizeViewModel @Inject constructor(
     fun markUploaded(bill: IrdBillEntity) {
         viewModelScope.launch {
             irdBillRepository.saveBill(bill.copy(status = IrdBillStatus.UPLOADED.name))
-            _message.value = "Marked as uploaded. Keep the original bill to claim a prize."
+            _message.value = "Marked as enrolled. Keep the original bill to claim a prize."
         }
     }
 
     fun deleteBillById(id: Long) {
         viewModelScope.launch {
+            val photo = irdBillRepository.getBillById(id)?.photoPath
             irdBillRepository.deleteBill(id)
+            photoStore.delete(photo)
             _form.value = null
         }
     }
+
+    // ---- Profile ----
+
+    fun saveProfile(profile: IrdProfile) {
+        viewModelScope.launch {
+            profileStore.save(profile)
+            _message.value = "Your details are saved on this phone"
+        }
+    }
+
+    fun photoFile(path: String) = photoStore.file(path)
 
     fun showMessage(text: String) {
         _message.value = text
@@ -204,5 +360,6 @@ class IrdPrizeViewModel @Inject constructor(
 
     companion object {
         private const val MAX_SUGGESTIONS = 30
+        private const val KEY_PENDING_CAPTURE = "ird_pending_capture"
     }
 }

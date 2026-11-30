@@ -44,4 +44,4 @@ Technical Notes:
 • Optional Qwen 2.5 model (Apache 2.0) for chat feature only
 • F-Droid flavor excludes all proprietary dependencies
 
-Hisab Sathi (हिसाब साथी) respects your privacy while helping you take control of your finances. Built for Nepal: all processing happens on your phone, and your data never leaves it.
+Hisab Sathi (हिसाब साथी) respects your privacy while helping you take control of your finances. Built for Nepal: all processing happens on your phone, and your data never leaves it unless you submit a bill to IRD's Bill Prize portal yourself.

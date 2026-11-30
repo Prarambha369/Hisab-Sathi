@@ -91,7 +91,7 @@ More Nepali banks coming soon! [Request your bank →](https://github.com/Praram
 
 ## Privacy First
 
-All processing happens on your device using MediaPipe's LLM. Your financial data never leaves your phone. No servers, no uploads, no tracking.
+All processing happens on your device using MediaPipe's LLM. Your financial data never leaves your phone. No servers, no uploads, no tracking. (The only exception is one you trigger: Bill Prize sends a bill to IRD's official portal when you press Submit there.)
 
 ## Screenshots
 

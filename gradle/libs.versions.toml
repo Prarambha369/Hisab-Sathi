@@ -1,4 +1,6 @@
 [versions]
+# ML Kit on-device text recognition (bundled models, offline); standard flavor only
+mlkitTextRecognition = "16.0.1"
 agp = "8.13.2"
 appUpdate = "2.1.0"
 appUpdateKtx = "2.1.0"
@@ -44,6 +46,8 @@ composeCharts = "0.2.0"
 animation = "1.10.1"
 reorderable = "2.4.3"
 [libraries]
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
+mlkit-text-recognition-devanagari = { group = "com.google.mlkit", name = "text-recognition-devanagari", version.ref = "mlkitTextRecognition" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

@@ -221,6 +221,11 @@ dependencies {
     // Google Play In-App Reviews (only for standard flavor)
     "standardImplementation"(libs.review)
     "standardImplementation"(libs.review.ktx)
+
+    // On-device bill text recognition for the IRD Bill Prize scanner (standard flavor only;
+    // ML Kit is proprietary, so F-Droid builds fall back to manual entry)
+    "standardImplementation"(libs.mlkit.text.recognition)
+    "standardImplementation"(libs.mlkit.text.recognition.devanagari)
     
     testImplementation(libs.junit)
     testImplementation(libs.androidx.room.testing)

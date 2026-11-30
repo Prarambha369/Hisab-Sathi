@@ -1,24 +1,36 @@
 package com.prarambha.hisabsathi.presentation.ui.features.irdprize
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,22 +46,27 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.prarambha.hisabsathi.data.database.entity.IrdBillEntity
 import com.prarambha.hisabsathi.data.database.entity.IrdBillStatus
 import com.prarambha.hisabsathi.data.database.entity.IrdPaymentMode
 import com.prarambha.hisabsathi.data.database.entity.TransactionEntity
+import com.prarambha.hisabsathi.data.irdprize.IrdProfile
 import com.prarambha.hisabsathi.domain.irdprize.IrdPrizeRules
 import com.prarambha.hisabsathi.presentation.effects.overScrollVertical
 import com.prarambha.hisabsathi.presentation.ui.components.CustomTitleTopAppBar
@@ -59,29 +76,51 @@ import com.prarambha.hisabsathi.presentation.ui.theme.Spacing
 import com.prarambha.hisabsathi.utils.CurrencyFormatter
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import java.io.File
 import java.time.format.DateTimeFormatter
 
 private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 /**
- * Tracks VAT/PAN bills for IRD's Taxpayer Incentive Gift Programme. Everything stays on the
- * phone; uploading happens on prize.ird.gov.np in the browser.
+ * Tracks VAT/PAN bills for IRD's Taxpayer Incentive Gift Programme: scan a bill (camera or
+ * gallery, read on the phone), keep it, then enroll it on the official portal inside the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IrdPrizeScreen(
     onNavigateBack: () -> Unit,
+    onOpenPortal: (billId: Long?, claim: Boolean) -> Unit,
     viewModel: IrdPrizeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val scanning by viewModel.scanning.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scrollBehaviorSmall = TopAppBarDefaults.pinnedScrollBehavior()
     val hazeState = remember { HazeState() }
-    val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
+    var editingProfile by remember { mutableStateOf(false) }
+
+    // The camera app writes straight into our private file; no CAMERA permission needed.
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        viewModel.onPhotoCaptured(ok)
+    }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        viewModel.onPhotoPicked(uri)
+    }
+    val onCamera: () -> Unit = {
+        try {
+            takePicture.launch(viewModel.createCaptureUri())
+        } catch (e: Exception) {
+            viewModel.onPhotoCaptured(false)
+            viewModel.showMessage("No camera app found. Pick a photo from the gallery instead.")
+        }
+    }
+    val onGallery: () -> Unit = {
+        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
 
     LaunchedEffect(message) {
         message?.let {
@@ -90,13 +129,6 @@ fun IrdPrizeScreen(
         }
     }
 
-    val openPortal: () -> Unit = {
-        try {
-            uriHandler.openUri(IrdPrizeRules.PORTAL_URL)
-        } catch (e: Exception) {
-            viewModel.showMessage("No browser found to open ${IrdPrizeRules.PORTAL_URL}")
-        }
-    }
     val copyBill: (IrdBillEntity) -> Unit = { bill ->
         clipboard.setText(
             AnnotatedString(
@@ -104,6 +136,14 @@ fun IrdPrizeScreen(
             )
         )
         viewModel.showMessage("Bill details copied")
+    }
+    val enroll: (IrdBillEntity) -> Unit = { bill ->
+        if (!uiState.profileComplete) {
+            editingProfile = true
+            viewModel.showMessage("Add your name, mobile and address first; the portal asks for them")
+        } else {
+            onOpenPortal(bill.id, false)
+        }
     }
 
     Scaffold(
@@ -135,19 +175,32 @@ fun IrdPrizeScreen(
                 ProgrammeCard(
                     pendingCount = uiState.pending.size,
                     uploadedCount = uiState.uploaded.size,
-                    onOpenPortal = openPortal,
-                    onAddBill = viewModel::startNewBill
+                    canReadText = viewModel.canReadText,
+                    scanning = scanning,
+                    onCamera = onCamera,
+                    onGallery = onGallery,
+                    onAddBill = viewModel::startNewBill,
+                    onOpenPortal = { onOpenPortal(null, false) }
                 )
 
+                ProfileCard(profile = uiState.profile, complete = uiState.profileComplete, onEdit = { editingProfile = true })
+
                 if (uiState.pending.isNotEmpty()) {
-                    SectionTitle("To upload (${uiState.pending.size})")
+                    SectionTitle("To enroll (${uiState.pending.size})")
                     uiState.pending.forEach { bill ->
+                        val cash = IrdPaymentMode.from(bill.paymentMode) == IrdPaymentMode.CASH
                         BillCard(
                             bill = bill,
+                            photoFile = bill.photoPath?.let(viewModel::photoFile),
                             onClick = { viewModel.editBill(bill) },
-                            primaryLabel = "Mark uploaded",
-                            onPrimary = { viewModel.markUploaded(bill) },
-                            onCopy = { copyBill(bill) }
+                            actions = {
+                                if (cash) {
+                                    FilledTonalButton(onClick = { enroll(bill) }) { Text("Enroll") }
+                                } else {
+                                    TextButton(onClick = { viewModel.markUploaded(bill) }) { Text("Mark entered") }
+                                }
+                                TextButton(onClick = { copyBill(bill) }) { Text("Copy") }
+                            }
                         )
                     }
                 }
@@ -155,7 +208,7 @@ fun IrdPrizeScreen(
                 if (uiState.suggestions.isNotEmpty()) {
                     SectionTitle("Did you get a VAT/PAN bill?")
                     Text(
-                        text = "Purchases over Rs 100 since Shrawan 1, 2083. Add the bill to track it, " +
+                        text = "Purchases of Rs 100 or more since Shrawan 1, 2083. Scan or add the bill, " +
                             "or hide purchases that had none.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -170,14 +223,18 @@ fun IrdPrizeScreen(
                 }
 
                 if (uiState.uploaded.isNotEmpty()) {
-                    SectionTitle("Uploaded (${uiState.uploaded.size})")
+                    SectionTitle("Enrolled (${uiState.uploaded.size})")
                     uiState.uploaded.forEach { bill ->
                         BillCard(
                             bill = bill,
+                            photoFile = bill.photoPath?.let(viewModel::photoFile),
                             onClick = { viewModel.editBill(bill) },
-                            primaryLabel = null,
-                            onPrimary = {},
-                            onCopy = { copyBill(bill) }
+                            actions = {
+                                if (bill.couponNumber != null) {
+                                    TextButton(onClick = { onOpenPortal(bill.id, true) }) { Text("Won? Claim") }
+                                }
+                                TextButton(onClick = { copyBill(bill) }) { Text("Copy") }
+                            }
                         )
                     }
                 }
@@ -186,17 +243,18 @@ fun IrdPrizeScreen(
                     uiState.suggestions.isEmpty()
                 ) {
                     Text(
-                        text = "No eligible purchases yet. Ask for a VAT or PAN bill whenever you pay " +
-                            "more than Rs 100, then add it here.",
+                        text = "No bills yet. Ask for a VAT or PAN bill whenever you pay Rs 100 or more, " +
+                            "then scan it here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Text(
-                    text = "Hisab Sathi is not affiliated with IRD and never sends your bills anywhere. " +
-                        "Prize amounts, draw dates and rules can change: check ${IrdPrizeRules.PORTAL_URL.removePrefix("https://")} " +
-                        "and only trust that address.",
+                    text = "Bills are read on your phone. Hisab Sathi is not affiliated with IRD: details " +
+                        "go to IRD only when you submit the official form at ${IrdPrizeRules.PORTAL_HOST}, " +
+                        "and the photo only with a prize claim. Prize amounts and draw dates can change; " +
+                        "only trust that address.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -208,12 +266,29 @@ fun IrdPrizeScreen(
     form?.let { f ->
         BillFormDialog(
             form = f,
+            scanning = scanning,
+            canReadText = viewModel.canReadText,
+            photoFile = f.photoPath?.let(viewModel::photoFile),
             onChange = viewModel::updateForm,
             onSave = viewModel::saveForm,
             onDismiss = viewModel::dismissForm,
+            onCamera = onCamera,
+            onGallery = onGallery,
+            onRemovePhoto = viewModel::removePhotoFromForm,
             onDelete = if (f.id != 0L) {
                 { viewModel.deleteBillById(f.id) }
             } else null
+        )
+    }
+
+    if (editingProfile) {
+        ProfileDialog(
+            initial = uiState.profile,
+            onSave = {
+                viewModel.saveProfile(it)
+                editingProfile = false
+            },
+            onDismiss = { editingProfile = false }
         )
     }
 }
@@ -228,12 +303,17 @@ private fun SectionTitle(text: String) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgrammeCard(
     pendingCount: Int,
     uploadedCount: Int,
-    onOpenPortal: () -> Unit,
-    onAddBill: () -> Unit
+    canReadText: Boolean,
+    scanning: Boolean,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onAddBill: () -> Unit,
+    onOpenPortal: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -255,30 +335,75 @@ private fun ProgrammeCard(
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
             Text(
-                text = "• Purchases over Rs 100 from Shrawan 1, 2083 count.\n" +
-                    "• Paid in cash: upload the bill on prize.ird.gov.np to get a coupon.\n" +
-                    "• Paid by QR: may be entered automatically.\n" +
+                text = "• Purchases of Rs 100 or more from Shrawan 1, 2083 count.\n" +
+                    "• Paid in cash: enroll the bill on the portal to get a 12-digit coupon.\n" +
+                    "• Paid by QR/wallet: entered automatically by IRD.\n" +
                     "• Keep the original bill: winners must show it to claim.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
             Text(
-                text = "$pendingCount to upload · $uploadedCount uploaded",
+                text = "$pendingCount to enroll · $uploadedCount enrolled",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Button(onClick = onOpenPortal) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                    Spacer(Modifier.padding(start = Spacing.xs))
-                    Text("Open portal")
+            if (scanning) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("Reading the bill…", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                Button(onClick = onCamera, enabled = !scanning) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = null)
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text("Scan bill")
+                }
+                OutlinedButton(onClick = onGallery, enabled = !scanning) {
+                    Icon(Icons.Default.Image, contentDescription = null)
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text("From gallery")
                 }
                 OutlinedButton(onClick = onAddBill) {
                     Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.padding(start = Spacing.xs))
-                    Text("Add bill")
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text("Type it")
+                }
+                TextButton(onClick = onOpenPortal) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text("Portal")
                 }
             }
+            if (!canReadText) {
+                Text(
+                    text = "This build can't read bill text (no Google ML Kit). Photos are kept; type the details.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileCard(profile: IrdProfile, complete: Boolean, onEdit: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(), onClick = onEdit) {
+        Column(modifier = Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text("Your details for the portal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = if (complete) {
+                    "${profile.name} · ${profile.mobile} · ${profile.address}"
+                } else {
+                    "Add your name, mobile and address once; they fill the enrollment form."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+            )
         }
     }
 }
@@ -286,53 +411,49 @@ private fun ProgrammeCard(
 @Composable
 private fun BillCard(
     bill: IrdBillEntity,
+    photoFile: File?,
     onClick: () -> Unit,
-    primaryLabel: String?,
-    onPrimary: () -> Unit,
-    onCopy: () -> Unit
+    actions: @Composable () -> Unit
 ) {
     val mode = IrdPaymentMode.from(bill.paymentMode)
     Card(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
-        Column(
-            modifier = Modifier.padding(Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = bill.sellerName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = CurrencyFormatter.formatNpr(bill.amount),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
+        Row(modifier = Modifier.padding(Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            if (photoFile != null) {
+                AsyncImage(
+                    model = photoFile,
+                    contentDescription = "Bill photo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))
                 )
             }
-            val details = buildList {
-                add(bill.purchaseDate.format(dateFormat))
-                add(if (mode == IrdPaymentMode.QR) "QR" else "Cash")
-                bill.billNumber?.let { add("Bill $it") }
-                bill.sellerPan?.let { add("PAN $it") }
-                bill.couponNumber?.let { add("Coupon $it") }
-            }.joinToString(" · ")
-            Text(
-                text = details,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (bill.sellerPan.isNullOrBlank() || bill.billNumber.isNullOrBlank()) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = bill.sellerName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatNpr(bill.amount),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                val details = buildList {
+                    add(bill.purchaseDate.format(dateFormat))
+                    add(if (mode == IrdPaymentMode.QR) "QR" else "Cash")
+                    bill.billNumber?.let { add("Bill $it") }
+                    bill.sellerPan?.let { add("PAN $it") }
+                    bill.couponNumber?.let { add("Coupon $it") }
+                }.joinToString(" · ")
                 Text(
-                    text = "Tip: note the seller's PAN and bill number; the portal may ask for them.",
+                    text = details,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                TextButton(onClick = onCopy) { Text("Copy details") }
-                if (primaryLabel != null) {
-                    TextButton(onClick = onPrimary) { Text(primaryLabel) }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    actions()
                 }
             }
         }
@@ -381,9 +502,15 @@ private fun SuggestionCard(
 @Composable
 private fun BillFormDialog(
     form: IrdBillForm,
+    scanning: Boolean,
+    canReadText: Boolean,
+    photoFile: File?,
     onChange: ((IrdBillForm) -> IrdBillForm) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onRemovePhoto: () -> Unit,
     onDelete: (() -> Unit)?
 ) {
     AlertDialog(
@@ -394,6 +521,36 @@ private fun BillFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
+                if (photoFile != null) {
+                    AsyncImage(
+                        model = photoFile,
+                        contentDescription = "Bill photo",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp))
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    TextButton(onClick = onCamera, enabled = !scanning) {
+                        Text(if (photoFile == null) "Take photo" else "Retake")
+                    }
+                    TextButton(onClick = onGallery, enabled = !scanning) { Text("Gallery") }
+                    if (photoFile != null) {
+                        TextButton(onClick = onRemovePhoto, enabled = !scanning) { Text("Remove") }
+                    }
+                }
+                if (scanning) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(Spacing.sm))
+                        Text(
+                            if (canReadText) "Reading the bill on your phone…" else "Saving photo…",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                form.scanNote?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
                 OutlinedTextField(
                     value = form.sellerName,
                     onValueChange = { v -> onChange { it.copy(sellerName = v) } },
@@ -405,7 +562,9 @@ private fun BillFormDialog(
                     value = form.sellerPan,
                     onValueChange = { v -> onChange { it.copy(sellerPan = IrdPrizeRules.normalizePan(v)) } },
                     label = { Text("Seller PAN/VAT no.") },
-                    supportingText = { Text(if (form.panError) "PAN is 9 digits" else "Printed on the bill") },
+                    supportingText = {
+                        Text(if (form.panError) "PAN is exactly 9 digits" else "The seller's, printed on the bill")
+                    },
                     isError = form.panError,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -413,15 +572,19 @@ private fun BillFormDialog(
                 )
                 OutlinedTextField(
                     value = form.billNumber,
-                    onValueChange = { v -> onChange { it.copy(billNumber = v) } },
+                    onValueChange = { v -> onChange { it.copy(billNumber = v.trim()) } },
                     label = { Text("Bill/invoice no.") },
+                    supportingText = {
+                        Text(if (form.billNumberError) "Letters, digits and . / _ - only (max 40)" else "As printed on the bill")
+                    },
+                    isError = form.billNumberError,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = form.amount,
                     onValueChange = { v -> onChange { it.copy(amount = v.filter { c -> c.isDigit() || c == '.' }) } },
-                    label = { Text("Amount (Rs)") },
+                    label = { Text("Total amount (Rs)") },
                     isError = form.amount.isNotEmpty() && form.parsedAmount == null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -430,14 +593,23 @@ private fun BillFormDialog(
                 OutlinedTextField(
                     value = form.date,
                     onValueChange = { v -> onChange { it.copy(date = v) } },
-                    label = { Text("Date (AD, yyyy-mm-dd)") },
-                    isError = form.parsedDate == null,
+                    label = { Text("Bill date (AD, yyyy-mm-dd)") },
+                    supportingText = {
+                        Text(
+                            when {
+                                form.parsedDate == null -> "Use yyyy-mm-dd"
+                                form.dateInFuture -> "Can't be in the future"
+                                else -> form.bsDateLabel ?: ""
+                            }
+                        )
+                    },
+                    isError = form.parsedDate == null || form.dateInFuture,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (form.parsedAmount != null && form.parsedDate != null && !form.isEligible) {
                     Text(
-                        text = "Only purchases over Rs 100 from Shrawan 1, 2083 (17 Jul 2026) count.",
+                        text = "Only purchases of Rs 100 or more from Shrawan 1, 2083 (17 Jul 2026) count.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -460,19 +632,28 @@ private fun BillFormDialog(
                     FilterChip(
                         selected = form.status == IrdBillStatus.PENDING,
                         onClick = { onChange { it.copy(status = IrdBillStatus.PENDING) } },
-                        label = { Text("To upload") }
+                        label = { Text("To enroll") }
                     )
                     FilterChip(
                         selected = form.status == IrdBillStatus.UPLOADED,
                         onClick = { onChange { it.copy(status = IrdBillStatus.UPLOADED) } },
-                        label = { Text("Uploaded") }
+                        label = { Text("Enrolled") }
                     )
                 }
                 if (form.status == IrdBillStatus.UPLOADED) {
                     OutlinedTextField(
                         value = form.couponNumber,
-                        onValueChange = { v -> onChange { it.copy(couponNumber = v) } },
-                        label = { Text("Coupon no. (optional)") },
+                        onValueChange = { v -> onChange { it.copy(couponNumber = v.filter(Char::isDigit).take(12)) } },
+                        label = { Text("Coupon no. (12 digits)") },
+                        isError = form.couponError,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = form.fiscalYearCode,
+                        onValueChange = { v -> onChange { it.copy(fiscalYearCode = v.trim()) } },
+                        label = { Text("Fiscal year code (from the coupon)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -485,10 +666,64 @@ private fun BillFormDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onSave, enabled = form.canSave) { Text("Save") }
+            TextButton(onClick = onSave, enabled = form.canSave && !scanning) { Text("Save") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
+    )
+}
+
+@Composable
+private fun ProfileDialog(
+    initial: IrdProfile,
+    onSave: (IrdProfile) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf(initial.name) }
+    var mobile by remember { mutableStateOf(initial.mobile) }
+    var address by remember { mutableStateOf(initial.address) }
+    val valid = IrdPrizeRules.isValidName(name) && IrdPrizeRules.isValidMobile(mobile) &&
+        IrdPrizeRules.isValidAddress(address)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your details") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(
+                    "The enrollment form needs these. They're kept on this phone and filled in only " +
+                        "when you open the portal.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Full name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = mobile,
+                    onValueChange = { mobile = it.filter(Char::isDigit).take(15) },
+                    label = { Text("Mobile number") },
+                    singleLine = true,
+                    isError = mobile.isNotEmpty() && !IrdPrizeRules.isValidMobile(mobile),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text("Address") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(IrdProfile(name.trim(), mobile.trim(), address.trim())) }, enabled = valid) {
+                Text("Save")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

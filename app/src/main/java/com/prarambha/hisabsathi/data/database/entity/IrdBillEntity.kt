@@ -11,8 +11,8 @@ import java.time.LocalDateTime
  * A VAT/PAN bill the user is keeping for IRD's Taxpayer Incentive Gift Programme
  * (करदाता प्रोत्साहन उपहार कार्यक्रम, prize.ird.gov.np).
  *
- * Stored only on the phone. The app never submits anything to IRD: the user uploads the bill
- * on the portal themselves and marks it here.
+ * Stored on the phone. Details go to IRD only when the user submits the portal's own form in
+ * the in-app portal view; the photo is sent only with a prize claim.
  *
  * [transactionId] links the bill to a tracked transaction when there is one. Cash bills often
  * have no SMS, so it is nullable. A row with [status] = [IrdBillStatus.NO_BILL] only records
@@ -35,6 +35,10 @@ data class IrdBillEntity(
     /** [IrdBillStatus] name. */
     @ColumnInfo(name = "status") val status: String,
     @ColumnInfo(name = "coupon_number") val couponNumber: String? = null,
+    /** IRD fiscal year code returned with the coupon (needed to claim a prize). */
+    @ColumnInfo(name = "fiscal_year_code") val fiscalYearCode: String? = null,
+    /** Relative path of the bill photo, e.g. `attachments/ird_bill_123.jpg`. */
+    @ColumnInfo(name = "photo_path") val photoPath: String? = null,
     @ColumnInfo(name = "note") val note: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: LocalDateTime = LocalDateTime.now(),
     @ColumnInfo(name = "updated_at") val updatedAt: LocalDateTime = LocalDateTime.now()
@@ -54,7 +58,7 @@ enum class IrdPaymentMode {
 enum class IrdBillStatus {
     /** Bill kept, not uploaded yet. */
     PENDING,
-    /** Uploaded on the portal (or auto-entered for QR) and a coupon received. */
+    /** Enrolled on the portal (or auto-entered for QR) and a coupon received. */
     UPLOADED,
     /** The purchase had no VAT/PAN bill; only hides the suggestion. */
     NO_BILL;

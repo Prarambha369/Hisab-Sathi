@@ -62,8 +62,10 @@ class BackupExporter @Inject constructor(
                 if (config.privacy == ExportPrivacy.FULL && config.includeTransactionalData) {
                     val filesDir = context.filesDir
                     // Collect all unique attachment paths
-                    val allAttachments = backup.database.transactions
-                        .flatMap { it.attachments.split(",") }
+                    val allAttachments = (
+                        backup.database.transactions.flatMap { it.attachments.split(",") } +
+                            backup.database.irdBills.orEmpty().mapNotNull { it.photoPath }
+                        )
                         .filter { it.isNotBlank() }
                         .toSet()
 
@@ -187,7 +189,7 @@ class BackupExporter @Inject constructor(
                 rules = rules,
                 ruleApplications = ruleApplications,
                 irdBills = if (config.privacy == ExportPrivacy.ANONYMOUS) {
-                    irdBills.map { it.copy(sellerName = "Merchant", sellerPan = null, note = null) }
+                    irdBills.map { it.copy(sellerName = "Merchant", sellerPan = null, note = null, photoPath = null) }
                 } else {
                     irdBills
                 }

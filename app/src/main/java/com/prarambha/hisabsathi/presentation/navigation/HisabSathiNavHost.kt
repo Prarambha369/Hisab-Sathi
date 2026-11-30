@@ -75,6 +75,7 @@ import com.prarambha.hisabsathi.presentation.ui.features.onboarding.OnBoardingSc
 import com.prarambha.hisabsathi.presentation.ui.features.profile.ProfileScreen
 import com.prarambha.hisabsathi.presentation.ui.features.settings.SettingsScreen
 import com.prarambha.hisabsathi.presentation.ui.features.settings.aimodels.AiModelsScreen
+import com.prarambha.hisabsathi.presentation.ui.features.irdprize.IrdPortalScreen
 import com.prarambha.hisabsathi.presentation.ui.features.irdprize.IrdPrizeScreen
 import com.prarambha.hisabsathi.presentation.ui.features.settings.about.AboutScreen
 import com.prarambha.hisabsathi.presentation.ui.features.settings.about.LicensesScreen
@@ -296,7 +297,19 @@ fun HisabSathiNavHost(
                     popEnterTransition = HisabSathiTransitions.horizontalSlidePopEnter,
                     popExitTransition = HisabSathiTransitions.horizontalSlidePopExit
                 ) {
-                    IrdPrizeScreen(onNavigateBack = { navController.safePopBackStack() })
+                    IrdPrizeScreen(
+                        onNavigateBack = { navController.safePopBackStack() },
+                        onOpenPortal = { billId, claim -> navController.safeNavigate(IrdPrizePortal(billId, claim)) }
+                    )
+                }
+
+                composable<IrdPrizePortal>(
+                    enterTransition = HisabSathiTransitions.horizontalSlideEnter,
+                    exitTransition = HisabSathiTransitions.horizontalSlideExit,
+                    popEnterTransition = HisabSathiTransitions.horizontalSlidePopEnter,
+                    popExitTransition = HisabSathiTransitions.horizontalSlidePopExit
+                ) {
+                    IrdPortalScreen(onNavigateBack = { navController.safePopBackStack() })
                 }
 
                 composable<AiModels>(
