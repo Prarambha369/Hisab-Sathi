@@ -11,6 +11,7 @@ import com.prarambha.hisabsathi.data.database.dao.CardDao
 import com.prarambha.hisabsathi.data.database.dao.CategoryDao
 import com.prarambha.hisabsathi.data.database.dao.ChatDao
 import com.prarambha.hisabsathi.data.database.dao.ExchangeRateDao
+import com.prarambha.hisabsathi.data.database.dao.IrdBillDao
 import com.prarambha.hisabsathi.data.database.dao.MerchantMappingDao
 import com.prarambha.hisabsathi.data.database.dao.RuleApplicationDao
 import com.prarambha.hisabsathi.data.database.dao.RuleDao
@@ -212,6 +213,12 @@ object DatabaseModule {
     @Singleton
     fun provideBudgetDao(database: HisabSathiDatabase): BudgetDao {
         return database.budgetDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideIrdBillDao(database: HisabSathiDatabase): IrdBillDao {
+        return database.irdBillDao()
     }
 }
 /** Database callback to seed initial data when database is first created */

@@ -15,6 +15,7 @@ import com.prarambha.hisabsathi.data.database.dao.CardDao
 import com.prarambha.hisabsathi.data.database.dao.CategoryDao
 import com.prarambha.hisabsathi.data.database.dao.ChatDao
 import com.prarambha.hisabsathi.data.database.dao.ExchangeRateDao
+import com.prarambha.hisabsathi.data.database.dao.IrdBillDao
 import com.prarambha.hisabsathi.data.database.dao.MerchantMappingDao
 import com.prarambha.hisabsathi.data.database.dao.RuleApplicationDao
 import com.prarambha.hisabsathi.data.database.dao.RuleDao
@@ -30,6 +31,7 @@ import com.prarambha.hisabsathi.data.database.entity.CardEntity
 import com.prarambha.hisabsathi.data.database.entity.CategoryEntity
 import com.prarambha.hisabsathi.data.database.entity.ChatMessage
 import com.prarambha.hisabsathi.data.database.entity.ExchangeRateEntity
+import com.prarambha.hisabsathi.data.database.entity.IrdBillEntity
 import com.prarambha.hisabsathi.data.database.entity.MerchantMappingEntity
 import com.prarambha.hisabsathi.data.database.entity.RuleApplicationEntity
 import com.prarambha.hisabsathi.data.database.entity.RuleEntity
@@ -64,9 +66,10 @@ import com.prarambha.hisabsathi.data.database.entity.UnrecognizedSmsEntity
             ExchangeRateEntity::class,
             SubcategoryEntity::class,
             BudgetEntity::class,
-            BudgetCategoryLimitEntity::class
+            BudgetCategoryLimitEntity::class,
+            IrdBillEntity::class
         ],
-    version = 48,
+    version = 49,
     exportSchema = true,
     autoMigrations =
         [
@@ -91,7 +94,9 @@ import com.prarambha.hisabsathi.data.database.entity.UnrecognizedSmsEntity
             AutoMigration(from = 45, to = 46, spec = Migration45To46::class),
             AutoMigration(from = 46, to = 47, spec = Migration46To47::class),
             // 48: currency column defaults INR -> NPR (Nepal-only). Existing rows are unchanged.
-            AutoMigration(from = 47, to = 48)
+            AutoMigration(from = 47, to = 48),
+            // 49: ird_bills table for the IRD Taxpayer Incentive Gift Programme tracker.
+            AutoMigration(from = 48, to = 49)
         ]
 )
 @TypeConverters(Converters::class)
@@ -109,6 +114,7 @@ abstract class HisabSathiDatabase : RoomDatabase() {
     abstract fun exchangeRateDao(): ExchangeRateDao
     abstract fun subcategoryDao(): SubcategoryDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun irdBillDao(): IrdBillDao
 
     companion object {
         const val DATABASE_NAME = "hisabsathi_database"

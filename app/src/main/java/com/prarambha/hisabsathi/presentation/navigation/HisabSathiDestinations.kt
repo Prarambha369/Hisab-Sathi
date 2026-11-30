@@ -216,6 +216,8 @@ data class Transactions(
 
 @Serializable object AiModels
 
+@Serializable object IrdPrize
+
 
 @Serializable object NotificationSettings
 
