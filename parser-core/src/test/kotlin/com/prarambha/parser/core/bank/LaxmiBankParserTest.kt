@@ -5,13 +5,14 @@ import com.prarambha.parser.core.bank.LaxmiBankParser
 import com.prarambha.parser.core.test.ExpectedTransaction
 import com.prarambha.parser.core.test.ParserTestCase
 import com.prarambha.parser.core.test.ParserTestUtils
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
 import java.math.BigDecimal
 
 class LaxmiBankParserTest {
 
-    @Test
-    fun `laxmi sunrise parser handles debit and credit variants`() {
+    @TestFactory
+    fun `laxmi sunrise parser handles debit and credit variants`(): List<DynamicTest> {
         val parser = LaxmiBankParser()
 
         ParserTestUtils.printTestHeader(
@@ -82,7 +83,7 @@ class LaxmiBankParserTest {
             "UNKNOWN" to false
         )
 
-        val result = ParserTestUtils.runTestSuite(
+        return ParserTestUtils.runTestSuite(
             parser = parser,
             testCases = testCases,
             handleCases = handleChecks,
