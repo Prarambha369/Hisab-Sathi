@@ -41,6 +41,15 @@ class NewNepaliBankParsersTest {
                 )
             ),
             ParserTestCase(
+                name = "Debit - Khalti load written as one word",
+                message = "Your 014###95001 has been Debited by NPR 1,250.00 on 05/06/2026 12:24:33, Remarks: KhaltiLoad/369731263. NIC ASIA BANK",
+                sender = "NICA_ALERT",
+                expected = ExpectedTransaction(
+                    amount = BigDecimal("1250.00"), currency = "NPR", type = TransactionType.EXPENSE,
+                    merchant = "Khalti Load", accountLast4 = "5001", reference = "369731263"
+                )
+            ),
+            ParserTestCase(
                 name = "OTP is ignored",
                 message = "Your OTP for NIC ASIA mobile banking is 123456. Do not share.",
                 sender = "NICA_ALERT",
