@@ -324,9 +324,9 @@ private fun BillCard(
             )
             if (bill.sellerPan.isNullOrBlank() || bill.billNumber.isNullOrBlank()) {
                 Text(
-                    text = "Add the seller's PAN and bill number from the bill.",
+                    text = "Tip: note the seller's PAN and bill number; the portal may ask for them.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

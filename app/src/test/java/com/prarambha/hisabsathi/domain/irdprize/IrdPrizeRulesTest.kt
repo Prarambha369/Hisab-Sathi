@@ -41,7 +41,7 @@ class IrdPrizeRulesTest {
     }
 
     @Test
-    fun `copyText lists the fields the portal asks for`() {
+    fun `copyText lists the bill details`() {
         val text = IrdPrizeRules.copyText("Bhatbhateni", "601234567", "INV-42", BigDecimal("1250.00"), shrawan1)
         assertEquals(
             "Seller: Bhatbhateni\nSeller PAN/VAT: 601234567\nBill no: INV-42\nDate (AD): 2026-07-17\nAmount: 1250",

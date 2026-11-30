@@ -92,7 +92,9 @@ object IconResolutionUtils {
             "type_finance_dollar_banknote" -> R.drawable.type_finance_dollar_banknote
             "type_food_dining" -> R.drawable.type_food_dining
             "type_travel_transport_taxi" -> R.drawable.type_travel_transport_taxi
-            else -> 0
+            // Brand icons removed in the Nepal-only cleanup: show a generic shop icon instead of
+            // letting callers fall back to a stale stored resource id.
+            else -> if (name.startsWith("ic_brand_")) R.drawable.type_shopping_shopping_bags else 0
         }
     }
 }

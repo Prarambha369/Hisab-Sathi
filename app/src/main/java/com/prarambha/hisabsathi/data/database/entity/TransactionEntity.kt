@@ -1,6 +1,7 @@
 package com.prarambha.hisabsathi.data.database.entity
 
 import androidx.room.ColumnInfo
+import com.prarambha.hisabsathi.core.Constants
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -27,7 +28,7 @@ data class TransactionEntity(
         @ColumnInfo(name = "is_deleted", defaultValue = "0") val isDeleted: Boolean = false,
         @ColumnInfo(name = "created_at") val createdAt: LocalDateTime = LocalDateTime.now(),
         @ColumnInfo(name = "updated_at") val updatedAt: LocalDateTime = LocalDateTime.now(),
-        @ColumnInfo(name = "currency", defaultValue = "NPR") val currency: String = "NPR",
+        @ColumnInfo(name = "currency", defaultValue = "NPR") val currency: String = Constants.DEFAULT_CURRENCY,
         @ColumnInfo(name = "from_account") val fromAccount: String? = null,
         @ColumnInfo(name = "to_account") val toAccount: String? = null,
         @ColumnInfo(name = "billing_cycle") val billingCycle: String? = null,
