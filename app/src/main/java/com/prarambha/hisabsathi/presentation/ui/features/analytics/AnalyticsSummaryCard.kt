@@ -171,7 +171,7 @@ fun AnalyticsSummaryCard(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = " /day",
+                                text = " / txn",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                                 modifier = Modifier.padding(bottom = 4.dp, start = 4.dp)

@@ -138,9 +138,12 @@ object CategoryMapping {
 
     private val BANKING = setOf(
         "fund transfer", "connectips", "connect ips", "rtgs", "fonepay", "nchl",
-        "atm", "cash deposit", "branch", "remittance", "ime remit", "prabhu money",
+        "cash deposit", "branch", "remittance", "ime remit", "prabhu money",
         "city express", "western union", "moneygram", "himal remit", "bank transfer"
     )
+
+    /** ATM cash out (Everest/NMB write CWDR). Must win over the generic banking words. */
+    private val CASH_WITHDRAWAL = setOf("atm withdrawal", "atm", "cash withdrawal", "cwdr")
 
     private val PERSONAL_CARE = setOf(
         "salon", "parlour", "parlor", "beauty", "spa", "barber", "cosmetics", "nykaa",
@@ -229,6 +232,7 @@ object CategoryMapping {
         Rule("Entertainment", ENTERTAINMENT),
         Rule("Medical", HEALTHCARE),
         Rule("Investment", INVESTMENT),
+        Rule("Cash Withdrawal", CASH_WITHDRAWAL),
         Rule("Business", BANKING),
         Rule("Personal", PERSONAL_CARE),
         Rule("Children", EDUCATION),

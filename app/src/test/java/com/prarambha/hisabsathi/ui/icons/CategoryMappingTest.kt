@@ -54,6 +54,8 @@ class CategoryMappingTest {
         assertEquals("Investment", category("MeroShare CDSC"))
         assertEquals("Insurance", category("Nepal Life Insurance"))
         assertEquals("Business", category("ConnectIPS"))
+        assertEquals("Cash Withdrawal", category("ATM Withdrawal"))
+        assertEquals("Cash Withdrawal", category("CWDR/606308002664"))
     }
 
     @Test

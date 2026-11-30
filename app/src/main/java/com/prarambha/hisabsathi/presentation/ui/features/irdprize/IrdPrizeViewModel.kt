@@ -129,7 +129,7 @@ class IrdPrizeViewModel @Inject constructor(
         val suggestions = transactions
             .asSequence()
             .filter { it.transactionType == TransactionType.EXPENSE || it.transactionType == TransactionType.CREDIT }
-            .filter { !it.isSample && it.id !in linked }
+            .filter { !it.isSample && it.id !in linked && !isNotAPurchase(it) }
             .filter { IrdPrizeRules.isEligiblePurchase(it.amount, it.currency, it.dateTime) }
             .take(MAX_SUGGESTIONS)
             .toList()
@@ -180,9 +180,8 @@ class IrdPrizeViewModel @Inject constructor(
         val base = open?.copy(photoPath = path) ?: IrdBillForm(photoPath = path)
         _form.value = base
         if (open != null && replaced != null && replaced != open.savedPhotoPath) photoStore.delete(replaced)
-        if (!billScanner.canReadText) {
-            _form.value = base.copy(scanNote = "Photo saved. Text reading isn't available in this build; fill in the details.")
-            return
+        if (billScanner.needsDownload()) {
+            _form.value = base.copy(scanNote = "Downloading the text-reading files (5 MB, one time)…")
         }
         viewModelScope.launch {
             _scanning.value = true
@@ -201,7 +200,10 @@ class IrdPrizeViewModel @Inject constructor(
             val current = _form.value ?: base
             val x = result.extraction
             if (!result.textFound || !x.foundAnything) {
-                _form.value = current.copy(scanNote = "Couldn't read the bill. Try a sharper, well-lit photo, or type the details.")
+                _form.value = current.copy(
+                    scanNote = result.problem
+                        ?: "Couldn't read the bill. Try a sharper, well-lit photo, or type the details."
+                )
                 return@launch
             }
             // Only fill fields the user hasn't typed yet.
@@ -216,7 +218,7 @@ class IrdPrizeViewModel @Inject constructor(
                     current.date
                 },
                 scanNote = buildString {
-                    append(if (x.usedAi) "Read by text recognition + on-device AI." else "Read by text recognition.")
+                    append(if (x.usedAi) "Read on your phone (Tesseract + on-device AI)." else "Read on your phone (Tesseract).")
                     x.billDateBs?.let { append(" Bill date $it BS.") }
                     append(" Check every field against the bill before enrolling.")
                 }
@@ -359,6 +361,21 @@ class IrdPrizeViewModel @Inject constructor(
     }
 
     companion object {
+        /** ATM cash, wallet loads and transfers move money; they never come with a VAT bill. */
+        private val NOT_PURCHASE_CATEGORIES = setOf(
+            "Cash Withdrawal", "Self Transfer", "Investment", "Credit Bill", "EMI", "Savings", "Lent"
+        )
+        private val NOT_PURCHASE_WORDS = listOf(
+            "atm", "cwdr", "esewa load", "loadesewa", "khalti load", "wallet load", "fund trf",
+            "fund transfer", "ibft", "connectips", "connect ips", "self transfer"
+        )
+
+        internal fun isNotAPurchase(txn: TransactionEntity): Boolean {
+            if (txn.category in NOT_PURCHASE_CATEGORIES) return true
+            val text = (txn.merchantName + " " + txn.smsBody.orEmpty()).lowercase()
+            return NOT_PURCHASE_WORDS.any { text.contains(it) }
+        }
+
         private const val MAX_SUGGESTIONS = 30
         private const val KEY_PENDING_CAPTURE = "ird_pending_capture"
     }

@@ -133,8 +133,9 @@ fun BalanceCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            // Collapsed: the net worth itself, not the user's initials.
                             Text(
-                                text = abbreviatedName.uppercase(),
+                                text = CurrencyFormatter.formatCurrency(totalBalance, currency),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
