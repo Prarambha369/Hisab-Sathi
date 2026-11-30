@@ -18,7 +18,12 @@ object BankParserFactory {
         EverestBankParser(),        // Everest Bank Limited
         LaxmiBankParser(),          // Laxmi Sunrise Bank
         SiddharthaBankParser(),     // Siddhartha Bank Limited
-        HimalayanBankParser()       // Himalayan Bank Limited
+        HimalayanBankParser(),      // Himalayan Bank Limited
+        NicAsiaBankParser(),        // NIC Asia Bank
+        GlobalImeBankParser(),      // Global IME Bank
+        PrabhuBankParser(),         // Prabhu Bank
+        NepalBankParser(),          // Nepal Bank Limited
+        NimbBankParser()            // Nepal Investment Mega Bank
     )
 
     /**

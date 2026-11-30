@@ -123,7 +123,8 @@ class EverestBankParserTest {
         )
 
         val handleChecks = listOf(
-            "9843368" to true,
+            "9843368" to false, // a phone number, not a bank
+            "EBL_ALERT" to true,
             "UJJ SH" to true,
             "CWRD" to true,
             "EVEREST" to true,

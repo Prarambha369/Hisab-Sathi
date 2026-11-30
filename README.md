@@ -73,19 +73,24 @@ Hisab Sathi is a comprehensive financial tracking manager designed for Nepal. It
 
 ## Supported Nepali Banks & Wallets
 
-Supporting **8 Nepali financial institutions** with **NPR currency**:
+Supporting **13 Nepali financial institutions** with **NPR currency**:
 
 ### 💳 Digital Wallets (2)
 - **eSewa** - Nepal's most popular digital wallet
 - **Khalti** - Popular digital wallet for payments
 
-### 🏦 Commercial Banks (6)
+### 🏦 Commercial Banks (11)
 - **Nabil Bank** - First private bank of Nepal
 - **NMB Bank** - NMB Bank Limited
 - **Everest Bank** - Everest Bank Limited
 - **Laxmi Sunrise Bank** - Laxmi Sunrise Bank Limited
 - **Siddhartha Bank** - Siddhartha Bank Limited
 - **Himalayan Bank** - Himalayan Bank Limited
+- **NIC Asia Bank**
+- **Global IME Bank**
+- **Prabhu Bank**
+- **Nepal Bank Limited**
+- **Nepal Investment Mega Bank** (early support)
 
 More Nepali banks coming soon! [Request your bank →](https://github.com/Prarambha369/Hisab-Sathi/issues/new?template=3-bank_support_request.yml)
 

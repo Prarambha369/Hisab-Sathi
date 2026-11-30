@@ -4,7 +4,7 @@
 > `parser-core/src/main/kotlin/com/prarambha/parser/core/bank/` and output **NPR**.
 > This matrix is derived from the parser implementations, not assumptions.
 
-## Supported Institutions (8)
+## Supported Institutions (13)
 
 ### Digital Wallets
 
@@ -19,10 +19,17 @@
 |---|---|---|---|---|---|---|---|
 | **Nabil Bank** | `NabilBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ See guard note below |
 | **NMB Bank** | `NMBBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | Matches `NMB` senders but excludes `NIMB` (Nepal Investment Mega Bank) |
-| **Everest Bank** | `EverestBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | Accepts ATM short codes (`CWRD`) and 7–10 digit numeric senders |
+| **Everest Bank** | `EverestBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | Real alerts come from `EBL_ALERT`; bare numeric senders are no longer accepted |
 | **Laxmi Sunrise Bank** | `LaxmiBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | LAXMI sender family + DLT pattern |
 | **Siddhartha Bank** | `SiddharthaBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | Matches SBL/SIDDHARTHA senders |
 | **Himalayan Bank** | `HimalayanBankParser.kt` | ✅ | ✅ | ✅ | ✅* | ✅* | Overrides amount and merchant; account and reference use the shared base patterns |
+| **NIC Asia Bank** | `NicAsiaBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | "has been Debited/Credited by NPR … Remarks:" and QR "received from … RRN" |
+| **Global IME Bank** | `GlobalImeBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | "is credited/debited by NPR … by:FonePay:IBFT:…" and "Payment successful to … Txn ID" |
+| **Prabhu Bank** | `PrabhuBankParser.kt` | ✅ | ✅ (deposit seen) | ✅ | ✅ | ✅ | Only a deposit sample so far; withdrawals use the matching wording |
+| **Nepal Bank Ltd** | `NepalBankParser.kt` | ✅ | ✅ | ✅ (VISA) | ✅ | ✅ | Format from upstream PennyWise fixtures |
+| **Nepal Investment Mega Bank** | `NimbBankParser.kt` | ✅ | ✅ (Dr/Cr) | — | ✅ | ✅ | One user-reported sample; sender ID unconfirmed (any `*NIMB*`/`*NIBL*`) |
+
+Samples for the five newest parsers come from real, already-masked alerts published in open-source Nepali trackers (charitraa/Hisab, yonkorabi1/Personal-Expense-Tracker, upstream PennyWise tests and issue #206). Each needs more samples (ATM, POS, transfers) from real users.
 
 `*` handled by the shared base-class patterns in `BankParser.kt`
 (`CompiledPatterns.Account` / `CompiledPatterns.Reference` / `CompiledPatterns.Balance`).
@@ -35,10 +42,15 @@
 | Khalti | `KHALTI_ALERT`, `KHALTI`, `*KHALTIDIGITAL*`, `XX-KHALTI-X` (DLT) |
 | Nabil Bank | `NABIL_ALERT`, `NABIL`, `*NABILBANK*`, `XX-NABIL-X` (DLT) |
 | NMB Bank | `NMB_ALERT`, `NMBBANK`, `*NMB*` except `*NIMB*` |
-| Everest Bank | `EVEREST`, `*EVERESTBANK*`, `*EBL*`, `UJJ SH`, `CWRD` (ATM), 7–10 digit numeric senders, `XX-EVEREST-X` |
+| Everest Bank | `EBL_ALERT` (seen), `EVEREST`, `*EVERESTBANK*`, `*EBL*`, `UJJ SH`, `CWRD`, `XX-EVEREST-X` |
 | Laxmi Sunrise | `LAXMI_ALERT`, `*LAXMI*`, `*LAXMISUNRISE*`, `XX-LAXMI-X` |
 | Siddhartha Bank | `SBL_ALERT`, `*SBL*`, `*SIDDHARTHA*` |
 | Himalayan Bank | `HBL_ALERT`, `HBL`, `*HIMALAYANBANK*`, `XX-HBL-X` (DLT) |
+| NIC Asia Bank | `NICA_ALERT` (seen), `NIC_ALERT`, `NIC_ASIA`, `*NICASIA*` |
+| Global IME Bank | `GBIME_ALERT` (seen), `GIBL_ALERT`, `*GLOBALIME*` |
+| Prabhu Bank | `PRBU_ALERT` (seen), `PRABHU_BANK`, `*PRABHUBANK*` |
+| Nepal Bank Ltd | `NBL_Alert` (seen) |
+| NIMB | `*NIMB*`, `*NIBL*` (unconfirmed) |
 
 ### Universal capabilities (base class, all parsers)
 
@@ -49,8 +61,7 @@
 
 ## Known Issues (tracked in `TODO.md`)
 
-1. `EverestBankParser.canHandle()` matches any 7–10 digit numeric sender — overly broad for an SMS-parsing app.
-2. Credit card transaction handling is not wired per-bank yet.
+1. Credit card transaction handling is not wired per-bank yet.
 
 ## Parser Registry API
 
@@ -64,7 +75,7 @@ val registry = BankParserRegistry.default()
 ```
 
 Parse order in `BankParserFactory` (first match wins):
-`Esewa → Khalti → Nabil → NMB → Everest → Laxmi Sunrise → Siddhartha → Himalayan`
+`Esewa → Khalti → Nabil → NMB → Everest → Laxmi Sunrise → Siddhartha → Himalayan → NIC Asia → Global IME → Prabhu → Nepal Bank → NIMB`
 
 ## Roadmap: every Nepali money institution
 
@@ -86,12 +97,12 @@ Priority: **P1** large customer base, build next · **P2** worth adding · **P3*
 | Laxmi Sunrise Bank | Private | ✅ | — | Laxmi + Sunrise merger |
 | Siddhartha Bank | Private | ✅ | — | |
 | Everest Bank | Private | ✅ | — | |
-| Global IME Bank | Private | ⬜ | P1 | One of the largest by customers |
-| NIC Asia Bank | Private | ⬜ | P1 | |
-| Nepal Investment Mega Bank (NIMB) | Private | ⬜ | P1 | NIBL + Mega merger; NMB parser already excludes `NIMB` senders |
-| Prabhu Bank | Private | ⬜ | P1 | |
-| Nepal Bank Ltd (NBL) | State | ⬜ | P1 | Oldest bank, very large customer base |
-| Rastriya Banijya Bank (RBB) | State | ⬜ | P1 | Largest state bank |
+| Global IME Bank | Private | ✅ | — | One of the largest by customers |
+| NIC Asia Bank | Private | ✅ | — | |
+| Nepal Investment Mega Bank (NIMB) | Private | ✅ | — | One sample; needs more and the real sender ID |
+| Prabhu Bank | Private | ✅ | — | Deposits only so far |
+| Nepal Bank Ltd (NBL) | State | ✅ | — | Oldest bank, very large customer base |
+| Rastriya Banijya Bank (RBB) | State | ⬜ | P1 | Largest state bank; no public SMS sample found (Dec 2026) |
 | Kumari Bank | Private | ⬜ | P2 | |
 | Prime Commercial Bank | Private | ⬜ | P2 | Logo already bundled (`ic_brand_prime_commercial_bank`) |
 | Sanima Bank | Private | ⬜ | P2 | |
@@ -119,7 +130,7 @@ P3. Most members don't receive SMS alerts. If samples appear, start with the lar
 |---|---|---|---|
 | eSewa | ✅ | — | |
 | Khalti | ✅ | — | |
-| IME Pay | ⬜ | P1 | |
+| IME Pay | ⬜ | P2 | Merged into Khalti ("IME by Khalti", July 2025); no public SMS sample found |
 | Prabhu Pay | ⬜ | P2 | |
 | Namaste Pay (Nepal Telecom) | ⬜ | P2 | |
 | CellPay | ⬜ | P2 | |
