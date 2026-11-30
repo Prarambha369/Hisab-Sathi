@@ -180,11 +180,11 @@ fun CreateRuleScreen(
         "Standardize Merchant" to {
             ruleName = "Standardize Merchant Name"
             conditions = listOf(
-                RuleCondition(TransactionField.MERCHANT, ConditionOperator.CONTAINS, "AMZN")
+                RuleCondition(TransactionField.MERCHANT, ConditionOperator.CONTAINS, "DARAZ")
             )
             actionType = ActionType.SET
             actionField = TransactionField.MERCHANT
-            actionValue = "Amazon"
+            actionValue = "Daraz"
             fieldDropdownsExpanded = List(conditions.size) { false }
         },
         "Mark as Income" to {
@@ -981,7 +981,7 @@ fun CreateRuleScreen(
                                             value = actionValue,
                                             onValueChange = { actionValue = it },
                                             label = { Text("Merchant Name") },
-                                            placeholder = { Text("e.g., Amazon") },
+                                            placeholder = { Text("e.g., Daraz") },
                                             colors = TextFieldDefaults.colors(
                                                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,

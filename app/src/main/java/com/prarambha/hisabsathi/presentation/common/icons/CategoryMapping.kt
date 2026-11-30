@@ -80,7 +80,7 @@ object CategoryMapping {
     )
 
     private val TRANSPORT = setOf(
-        "pathao", "indrive", "in drive", "tootle", "uber", "taxi", "tempo", "micro bus",
+        "pathao", "indrive", "in drive", "tootle", "taxi", "tempo", "micro bus",
         "microbus", "sajha yatayat", "sajha bus", "bus park", "bus ticket", "bus sewa",
         "yatayat", "petrol", "diesel", "fuel", "petrol pump", "filling station",
         "nepal oil", "noc", "parking", "toll", "bluebook", "yatayat byawastha",

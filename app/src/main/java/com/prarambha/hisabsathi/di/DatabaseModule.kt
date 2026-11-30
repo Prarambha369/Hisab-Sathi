@@ -24,9 +24,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import com.prarambha.hisabsathi.R
 import com.prarambha.hisabsathi.utils.IconResolutionUtils
 
@@ -222,10 +219,10 @@ class DatabaseCallback(private val context: Context) : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         super.onCreate(db)
         // Seed default categories and subcategories for new installations
-        CoroutineScope(Dispatchers.IO).launch { 
-            seedCategories(db, context)
-            seedSubcategories(db, context)
-        }
+        // Seed synchronously: onCreate runs before Room hands out the database, so the
+        // first queries always see the default categories.
+        seedCategories(db, context)
+        seedSubcategories(db, context)
     }
     private fun seedCategories(db: SupportSQLiteDatabase, context: Context) {
         val categories = listOf(
@@ -239,7 +236,7 @@ class DatabaseCallback(private val context: Context) : RoomDatabase.Callback() {
             ),
             CategoryData(
                 name = "Transport",
-                description = "Uber, Ola and other modes of transport.",
+                description = "Pathao, inDrive, bus, taxi and other transport.",
                 iconResId = R.drawable.type_travel_transport_airplane,
                 color = "#0066CC",
                 isIncome = false,

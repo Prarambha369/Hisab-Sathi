@@ -200,8 +200,6 @@ data class Transactions(
 
 @Serializable object UnrecognizedSms
 
-@Serializable object Faq
-
 @Serializable object Rules
 
 @Serializable data class CreateRule(val ruleId: String? = null)

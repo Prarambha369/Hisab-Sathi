@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.domain.usecase
 
+import com.prarambha.hisabsathi.core.Constants
 import com.prarambha.hisabsathi.utils.SubscriptionUtils
 
 import com.prarambha.hisabsathi.data.database.entity.AccountBalanceEntity
@@ -34,7 +35,7 @@ constructor(
             isRecurring: Boolean = false,
             bankName: String? = null,
             accountLast4: String? = null,
-            currency: String = "NPR",
+            currency: String = Constants.DEFAULT_CURRENCY,
             targetAccountBankName: String? = null,
             targetAccountLast4: String? = null,
             billingCycle: String? = null,

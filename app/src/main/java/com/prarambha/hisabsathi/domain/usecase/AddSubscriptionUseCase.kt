@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.domain.usecase
 
+import com.prarambha.hisabsathi.core.Constants
 import com.prarambha.hisabsathi.BuildConfig
 
 import android.util.Log
@@ -24,7 +25,7 @@ constructor(private val subscriptionRepository: SubscriptionRepository) {
         bankName: String? = null,
         autoRenewal: Boolean = true,
         paymentReminder: Boolean = true,
-        currency: String = "NPR",
+        currency: String = Constants.DEFAULT_CURRENCY,
         notes: String? = null,
         lastPaidDate: LocalDate? = null
     ): Long {

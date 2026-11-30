@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.presentation.ui.features.settings.unrecognized
 
+import com.prarambha.hisabsathi.core.Constants
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -503,7 +504,7 @@ private fun TeachSmsDialog(
     var merchant by remember(message.id) { mutableStateOf(guess.merchant) }
     var account by remember(message.id) { mutableStateOf(guess.account) }
     var direction by remember(message.id) { mutableStateOf(guess.direction ?: TransactionType.EXPENSE) }
-    val currency = guess.currency ?: "NPR"
+    val currency = guess.currency ?: Constants.DEFAULT_CURRENCY
 
     val numbers = words.filter { it.numeric }
     val names = words.filter { !it.numeric }

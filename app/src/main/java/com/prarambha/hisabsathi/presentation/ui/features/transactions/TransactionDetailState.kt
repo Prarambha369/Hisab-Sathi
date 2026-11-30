@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.presentation.ui.features.transactions
 
+import com.prarambha.hisabsathi.core.Constants
 import com.prarambha.hisabsathi.data.database.entity.SubscriptionEntity
 import com.prarambha.hisabsathi.data.database.entity.TransactionEntity
 import java.math.BigDecimal
@@ -7,7 +8,7 @@ import java.time.LocalDate
 
 data class TransactionDetailUiState(
     val transaction: TransactionEntity? = null,
-    val primaryCurrency: String = "NPR",
+    val primaryCurrency: String = Constants.DEFAULT_CURRENCY,
     val convertedAmount: BigDecimal? = null,
     val isEditMode: Boolean = false,
     val editableTransaction: TransactionEntity? = null,
