@@ -149,6 +149,9 @@ def seed_sms():
             break
     log(f"probe row: {sh(f'sqlite3 -header {db} ' + chr(34) + 'select * from sms limit 1' + chr(34) + ' 2>&1')}")
     log(f"using sub_id={sub_id}")
+    # Google Messages (the default SMS app) reconciles the inbox with its own database
+    # and drops rows it did not write, so switch it off before seeding.
+    log("disable messaging: " + sh("pm disable-user --user 0 com.google.android.apps.messaging 2>&1; am force-stop com.google.android.apps.messaging"))
     sh(f"sqlite3 {db} \"delete from sms where address like '%5550100'\"")
     now = datetime.now()
     rows = []
@@ -204,6 +207,9 @@ def onboarding():
             time.sleep(1)
             tap(r"^Finish Setup$")
             continue
+        if find(r"Ready to Sync", root) is not None and not state.get("counted"):
+            state["counted"] = True
+            log("provider rows before scan: " + sh("content query --uri content://sms/inbox --projection address | grep -c Row"))
         # Manual account fallback (only if the scan found nothing)
         if find(r"Add Your Main Account", root) is not None and not state.get("manual"):
             state["manual"] = True
@@ -240,9 +246,15 @@ def onboarding():
 
 
 def back_home():
-    for _ in range(4):
-        if find(r"^Home$") is not None and find(r"^Analytics$") is not None:
+    for _ in range(6):
+        root, _ = dump()
+        if find(r"Good (morning|afternoon|evening|night)", root) is not None:
             return
+        tab = find(r"^Home$", root)
+        if tab is not None:
+            tap_node(tab)
+            time.sleep(1.5)
+            continue
         sh("input keyevent 4")
         time.sleep(1.5)
     sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
