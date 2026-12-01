@@ -20,9 +20,31 @@ object GitHubIssues {
 
     /** Institutions listed in the SMS parsing form's dropdown (must match the YAML exactly). */
     private val FORM_INSTITUTIONS = listOf(
-        "eSewa", "Khalti", "Nabil Bank", "NMB Bank", "Himalayan Bank",
-        "Laxmi Sunrise Bank", "Siddhartha Bank", "Everest Bank"
+        "eSewa",
+        "Khalti",
+        "Nabil Bank",
+        "NMB Bank",
+        "Himalayan Bank",
+        "Laxmi Sunrise Bank",
+        "Siddhartha Bank",
+        "Everest Bank",
+        "NIC Asia Bank",
+        "Global IME Bank",
+        "Prabhu Bank",
+        "Nepal Bank",
+        "Nepal Investment Mega Bank",
+        "Citizens Bank International",
+        "Machhapuchchhre Bank",
+        "Standard Chartered Bank Nepal",
+        "Nepal SBI Bank",
+        "Prime Commercial Bank",
+        "Lumbini Bikas Bank",
+        "Manjushree Finance",
+        "Rastriya Banijya Bank"
     )
+    /** For the test that checks the issue form lists every one. */
+    internal val formInstitutions: List<String> get() = FORM_INSTITUTIONS
+
     private const val OTHER_INSTITUTION = "Another bank or wallet (write it below)"
 
     // GitHub rejects very long URLs; keep well under its limit.
@@ -96,9 +118,13 @@ object GitHubIssues {
     private fun institutionOption(name: String?): String {
         if (name.isNullOrBlank()) return OTHER_INSTITUTION
         val n = name.lowercase()
-        // Match on the first word: "Nabil", "NMB", "Laxmi", "eSewa"…
-        return FORM_INSTITUTIONS.firstOrNull { n.contains(it.lowercase().substringBefore(' ')) }
-            ?: OTHER_INSTITUTION
+        // Full name first: several start with "Nepal" (Nepal Bank, Nepal SBI, Nepal Investment Mega).
+        FORM_INSTITUTIONS.firstOrNull { n.contains(it.lowercase()) }?.let { return it }
+        // Then the first word: "Nabil", "NMB", "Laxmi", "eSewa"…
+        return FORM_INSTITUTIONS.firstOrNull { option ->
+            val word = option.lowercase().substringBefore(' ')
+            word != "nepal" && n.contains(word)
+        } ?: OTHER_INSTITUTION
     }
 
     // GitHub decodes '+' as a literal plus in some fields; use %20 for spaces.

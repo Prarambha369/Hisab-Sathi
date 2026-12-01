@@ -57,8 +57,13 @@ class GitHubIssuesTest {
 
     @Test
     fun `unknown institutions fall back to the Other option`() {
-        val p = params(GitHubIssues.smsParsingUrl("GIBL", "x", institution = "Global IME Bank"))
+        val p = params(GitHubIssues.smsParsingUrl("KBL_ALERT", "x", institution = "Kumari Bank"))
         assertEquals("Another bank or wallet (write it below)", p["institution"])
+        // Several names start with "Nepal": the full name must win.
+        val sbi = params(GitHubIssues.smsParsingUrl("NSBI_ALERT", "x", institution = "Nepal SBI Bank"))
+        assertEquals("Nepal SBI Bank", sbi["institution"])
+        val nimb = params(GitHubIssues.smsParsingUrl("NIMB_ALERT", "x", institution = "Nepal Investment Mega Bank"))
+        assertEquals("Nepal Investment Mega Bank", nimb["institution"])
         val laxmi = params(GitHubIssues.smsParsingUrl("LSBL", "x", institution = "Laxmi Sunrise"))
         assertEquals("Laxmi Sunrise Bank", laxmi["institution"])
     }
@@ -80,10 +85,7 @@ class GitHubIssuesTest {
         }
 
         val smsForm = File(templateDir, GitHubIssues.SMS_PARSING).readText()
-        listOf(
-            "eSewa", "Khalti", "Nabil Bank", "NMB Bank", "Himalayan Bank", "Laxmi Sunrise Bank",
-            "Siddhartha Bank", "Everest Bank", "Another bank or wallet (write it below)"
-        ).forEach { option ->
+        (GitHubIssues.formInstitutions + "Another bank or wallet (write it below)").forEach { option ->
             assertTrue("SMS form dropdown lacks '$option'", smsForm.contains("        - $option\n"))
         }
     }

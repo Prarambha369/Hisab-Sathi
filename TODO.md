@@ -6,11 +6,12 @@ Nepal-first backlog. Upstream PennyWise leftovers (Indian banks, merchant logos)
 Full list with priorities: `docs/BANK_SUPPORT.md` → "Roadmap: every Nepali money institution". Every parser needs real, masked SMS samples first.
 
 - [x] P1 commercial banks: Global IME, NIC Asia, NIMB, Prabhu, Nepal Bank Ltd (from public samples; collect ATM/POS/transfer samples from users)
-- [ ] Rastriya Banijya Bank: no public SMS sample exists yet
-- [ ] IME Pay: merged into Khalti in 2025; no public SMS sample. eSewa/Khalti customer payments arrive as app notifications, so consider a NotificationListener path
-- [ ] Port upstream PennyWise parsers with fixtures: Citizens, Machhapuchchhre, Standard Chartered Nepal, Nepal SBI, Prime, Lumbini Bikas, Manjushree Finance
+- [ ] Rastriya Banijya Bank: no public SMS sample exists yet. RBB_ALERT-style messages are now kept under Unrecognized Bank Messages (`FinancialSender`), so ask users to report one
+- [x] IME Pay: merged into Khalti in 2025 and the app is gone from Play; Khalti covers it. No separate parser
+- [x] eSewa/Khalti app notifications: `WalletNotificationListener` (opt-in, Settings → SMS → Wallet notifications). Notification wording is unconfirmed; unread ones land in Unrecognized Bank Messages for reporting
+- [x] Port upstream PennyWise parsers with fixtures: Citizens, Machhapuchchhre, Standard Chartered Nepal, Nepal SBI, Prime, Lumbini Bikas, Manjushree Finance
 - [ ] P1 development bank: Muktinath Bikas
-- [ ] P2 commercial banks: Kumari, Prime Commercial, Sanima, Machhapuchchhre, Citizens, ADBL, Nepal SBI, Standard Chartered Nepal
+- [ ] P2 commercial banks: Kumari, Sanima, ADBL; get a full real Standard Chartered Nepal alert (upstream samples look shortened)
 - [ ] P2 wallets: Prabhu Pay, Namaste Pay, CellPay
 - [x] `EverestBankParser.canHandle()` no longer accepts bare numeric senders
 - [ ] Credit card transaction handling (base parser already reads card type / due date / min-due / available limit — wire real Nepali card SMS formats)
