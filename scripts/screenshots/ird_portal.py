@@ -47,8 +47,10 @@ def main():
     c.log(c.adb("install", "-r", "-g", c.APK, check=True, timeout=300))
     for p in ["READ_SMS", "RECEIVE_SMS", "POST_NOTIFICATIONS"]:
         c.sh(f"pm grant {c.PKG} android.permission.{p}")
+    c.demo_status_bar()  # also hides "isn't responding" dialogs on slow CI emulators
     c.sh(f"monkey -p {c.PKG} -c android.intent.category.LAUNCHER 1")
     time.sleep(8)
+    c.tap(r"^Wait$", wait=2)
     if not c.onboarding():
         raise RuntimeError("onboarding did not reach the home screen")
 
