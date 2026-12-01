@@ -44,8 +44,22 @@ def log(msg):
 
 
 def shot(path):
-    with open(path, "wb") as f:
-        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
+    for _ in range(3):
+        with open(path, "wb") as f:
+            if subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f).returncode == 0:
+                return
+        time.sleep(3)
+        adb("wait-for-device", timeout=60)
+
+
+def db_report(tag):
+    db = f"/data/data/{PKG}/databases/hisabsathi_database"
+    sql = ("select 'transactions', count(*) from transactions; "
+           "select 'balances', count(*) from account_balances; "
+           "select 'unrecognized', count(*) from unrecognized_sms; "
+           "select * from transactions limit 3; select * from account_balances limit 3;")
+    out = sh(f'sqlite3 -header {db} "{sql}" 2>&1')
+    log(f"db[{tag}]: " + out.replace("\n", " // ")[:3000])
 
 
 def dump():
@@ -190,6 +204,7 @@ def onboarding():
         # Manual account fallback (only if the scan found nothing)
         if find(r"Add Your Main Account", root) is not None and not state.get("manual"):
             state["manual"] = True
+            db_report("no-accounts")
             with open(os.path.join(DEBUG, "logcat_scan.txt"), "w") as f:
                 f.write(adb("logcat", "-d", "-v", "time", timeout=60))
             for label, value in [(r"^Bank Name", "Nabil"), (r"^Balance$", "64210"), (r"Last 4 Digits", "0001")]:
@@ -271,6 +286,7 @@ def main():
     time.sleep(8)
     ok = onboarding()
     log(f"onboarding ok={ok}")
+    db_report("after-onboarding")
     time.sleep(4)
     shot(os.path.join(FINAL, "home.png"))
     debug_step("home")
