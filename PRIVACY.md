@@ -37,6 +37,7 @@ Full account numbers are not needed. The app keeps the last 4 digits that banks 
 |---|---|
 | **Read SMS / Receive SMS** | Find bank and wallet transaction messages, both existing ones (for the scan period you choose) and new ones as they arrive. All parsing happens on the phone. The app can't send or change messages. |
 | **Notifications** | Payment and scan reminders, and new-transaction alerts |
+| **Notification access** (optional, off until you turn it on in Settings → SMS → Wallet notifications) | Records eSewa and Khalti payments that arrive as app notifications instead of SMS. Only notifications from those two apps are read; every other app's notifications are ignored. Parsing happens on the phone and nothing is sent anywhere. Turn it off any time in Android's notification access settings. |
 | **Exact alarms, run at startup** | Deliver those reminders on time, including after a restart |
 | **Biometrics** | Optional App Lock |
 | **Internet** | Only the uses listed in the next section |
