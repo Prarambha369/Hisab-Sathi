@@ -85,8 +85,8 @@ def find(pattern, root=None, clickable_only=False):
         root, _ = dump()
     rx = re.compile(pattern, re.I)
     for n in nodes(root):
-        label = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
-        if rx.search(label) and (not clickable_only or n.get("clickable") == "true"):
+        labels = [n.get("text") or "", n.get("content-desc") or ""]
+        if any(l and rx.search(l) for l in labels) and (not clickable_only or n.get("clickable") == "true"):
             return n
     return None
 
@@ -116,20 +116,27 @@ def screen_text():
 
 
 def seed_sms():
-    sh("appops set com.android.shell WRITE_SMS allow")
+    """Write the demo SMS into the emulator inbox through an on-device shell script."""
     now = datetime.now()
+    lines = ["set -x"]
     for sender, days_ago, hour, body in DEMO_SMS:
         when = (now - timedelta(days=days_ago)).replace(hour=hour, minute=(days_ago * 7) % 60, second=12)
         text = body.format(date=when.strftime("%d/%m/%Y"), dt=when.strftime("%d/%m/%Y %H:%M:%S"))
         ms = int(when.timestamp() * 1000)
-        cmd = ("content insert --uri content://sms/inbox"
-               f" --bind {shlex.quote('address:s:' + sender)}"
-               f" --bind {shlex.quote('body:s:' + text)}"
-               f" --bind date:l:{ms} --bind date_sent:l:{ms} --bind read:i:1 --bind type:i:1")
-        out = sh(cmd)
-        if out:
-            log(f"insert said: {out}")
-    count = sh("content query --uri content://sms/inbox --projection _id | wc -l")
+        lines.append(
+            "content insert --uri content://sms/inbox"
+            f" --bind {shlex.quote('address:s:' + sender)}"
+            f" --bind {shlex.quote('body:s:' + text)}"
+            f" --bind date:l:{ms} --bind read:i:1")
+    local = os.path.join(DEBUG, "seed_sms.sh")
+    with open(local, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    adb("push", local, "/data/local/tmp/seed_sms.sh")
+    out = sh("sh /data/local/tmp/seed_sms.sh 2>&1")
+    with open(os.path.join(DEBUG, "seed_sms.log"), "w") as f:
+        f.write(out)
+    log("seed output (head): " + out[:1500].replace("\n", " / "))
+    count = sh("content query --uri content://sms/inbox --projection address | grep -c Row")
     log(f"SMS in inbox: {count}")
 
 
