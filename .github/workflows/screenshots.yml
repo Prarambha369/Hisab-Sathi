@@ -18,6 +18,9 @@ concurrency:
   group: screenshots-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read   # only downloads a release asset
+
 jobs:
   screenshots:
     runs-on: ubuntu-latest

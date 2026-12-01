@@ -164,7 +164,12 @@ GitHub Actions build it instead: the APKs appear under the run's *Artifacts*.
 The images in [`docs/screenshots/`](docs/screenshots/) come from the
 [Screenshots workflow](.github/workflows/screenshots.yml) (run it from the Actions tab): it boots an emulator, fills its
 inbox with clearly fake SMS ([`scripts/screenshots/demo_sms.py`](scripts/screenshots/demo_sms.py))
-and captures the app. Never point it at a real phone.
+and captures the app. Never point it at a real phone. To refresh them:
+
+1. Actions → **Screenshots** → *Run workflow* (optionally name a release tag).
+2. Download the `screenshots` artifact from the run.
+3. Copy the images you want from its `final/` folder into `docs/screenshots/` (resized to
+   540 px wide) and `fastlane/metadata/android/en-US/images/phoneScreenshots/`, and commit.
 
 ## Tech Stack
 

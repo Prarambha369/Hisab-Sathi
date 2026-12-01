@@ -154,6 +154,8 @@ def seed_sms():
                 break
         if found:
             break
+    else:
+        raise RuntimeError("probe SMS never reached the telephony database")
     log(f"live db: {db}")
     log(f"probe row: {sh(f'sqlite3 -header {db} ' + chr(34) + 'select * from sms limit 1' + chr(34) + ' 2>&1')}")
     log(f"using sub_id={sub_id}")
@@ -337,13 +339,15 @@ def main():
     time.sleep(3)
     adb("wait-for-device")
     seed_sms()
-    log(adb("install", "-r", "-g", APK, timeout=300))
+    log(adb("install", "-r", "-g", APK, check=True, timeout=300))
     for p in ["READ_SMS", "RECEIVE_SMS", "POST_NOTIFICATIONS"]:
         sh(f"pm grant {PKG} android.permission.{p}")
     demo_status_bar()
     sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
     time.sleep(8)
     ok = onboarding()
+    if not ok:
+        raise RuntimeError("onboarding did not reach the home screen; see out/debug")
     log(f"onboarding ok={ok}")
     db_report("after-onboarding")
     sync_sms()
@@ -351,7 +355,7 @@ def main():
     # GIF source: home, analytics (current fiscal year), categories, transactions.
     # Tap-driven: swipes on the home screen land on cards and open them.
     back_home()
-    sh("screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 17 /sdcard/demo.mp4 >/dev/null 2>&1 &")
+    sh("screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 30 /sdcard/demo.mp4 >/dev/null 2>&1 &")
     time.sleep(2.5)
     tap(r"^Analytics$", wait=4)
     tap(r"^Current FY$", wait=4); time.sleep(2.5)
@@ -360,7 +364,7 @@ def main():
     tap(r"^Home$", wait=4); time.sleep(1.5)
     tap(r"^View All$", wait=4)
     tap(r"^All Time$", wait=4); time.sleep(3)
-    time.sleep(3)
+    sh("pkill -INT screenrecord"); time.sleep(3)  # finish the file before pulling it
     adb("pull", "/sdcard/demo.mp4", os.path.join(FINAL, "demo.mp4"), timeout=120)
 
     back_home()
