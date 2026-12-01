@@ -136,21 +136,25 @@ def seed_sms():
     The SMS content provider silently drops inserts from anything but the default SMS
     app, so `content insert` cannot be used.
     """
-    # The live database is in device-encrypted storage (user_de); /data/data may hold a
-    # stale copy that the provider never reads.
-    db = "/data/user_de/0/com.android.providers.telephony/databases/mmssms.db"
-    if not sh(f"ls {db} 2>/dev/null"):
-        db = "/data/data/com.android.providers.telephony/databases/mmssms.db"
-    # Deliver one SMS through the emulator modem to learn the column values the provider
-    # expects (sub_id in particular: rows for other subscriptions are hidden).
+    sh("setenforce 0")  # let the root sqlite3 CLI share the provider's WAL index
+    candidates = ["/data/user_de/0/com.android.providers.telephony/databases/mmssms.db",
+                  "/data/data/com.android.providers.telephony/databases/mmssms.db"]
+    # Deliver one SMS through the emulator modem: the database it lands in is the live one,
+    # and its row shows the column values the provider expects (sub_id: rows for other
+    # subscriptions are hidden).
     adb("emu", "sms", "send", "5550100", "Hisab Sathi demo setup message")
-    sub_id = "1"
-    for _ in range(20):
+    db, sub_id = candidates[0], "1"
+    for _ in range(60):
         time.sleep(1)
-        probe = sh(f"sqlite3 {db} \"select sub_id from sms where address like '%5550100' limit 1\" 2>&1")
-        if probe.strip().lstrip("-").isdigit():
-            sub_id = probe.strip()
+        found = False
+        for c in candidates:
+            probe = sh(f"sqlite3 {c} \"select sub_id from sms where address like '%5550100' limit 1\" 2>&1")
+            if probe.strip().lstrip("-").isdigit():
+                db, sub_id, found = c, probe.strip(), True
+                break
+        if found:
             break
+    log(f"live db: {db}")
     log(f"probe row: {sh(f'sqlite3 -header {db} ' + chr(34) + 'select * from sms limit 1' + chr(34) + ' 2>&1')}")
     log(f"using sub_id={sub_id}")
     # Google Messages (the default SMS app) reconciles the inbox with its own database
@@ -179,7 +183,13 @@ def seed_sms():
         f.write("BEGIN;\n" + "\n".join(rows) + "\nCOMMIT;\n")
     log(f"sqlite3: {sh('which sqlite3')}  db: {db}")
     adb("push", local, "/data/local/tmp/seed_sms.sql")
-    log("seed: " + sh(f"sqlite3 {db} < /data/local/tmp/seed_sms.sql 2>&1; sqlite3 {db} 'select count(*) from sms' 2>&1"))
+    # Stop the phone process (which hosts the SMS provider) while writing, so it cannot
+    # overwrite the new rows from its own WAL state; it restarts on its own.
+    sh("kill $(pidof com.android.phone) 2>/dev/null")
+    time.sleep(1)
+    log("seed: " + sh(f"sqlite3 {db} < /data/local/tmp/seed_sms.sql 2>&1; "
+                      f"sqlite3 {db} 'pragma wal_checkpoint(TRUNCATE); select count(*) from sms' 2>&1"))
+    time.sleep(8)
     count = sh("content query --uri content://sms/inbox --projection address:sub_id 2>&1 | head -3")
     log(f"SMS in inbox via provider: {count}")
 
