@@ -121,6 +121,21 @@ def seed_sms():
     The SMS content provider silently drops inserts from anything but the default SMS
     app, so `content insert` cannot be used.
     """
+    db = sh("ls /data/user_de/0/com.android.providers.telephony/databases/mmssms.db "
+            "/data/data/com.android.providers.telephony/databases/mmssms.db 2>/dev/null | head -1")
+    # Deliver one SMS through the emulator modem to learn the column values the provider
+    # expects (sub_id in particular: rows for other subscriptions are hidden).
+    adb("emu", "sms", "send", "5550100", "Hisab Sathi demo setup message")
+    sub_id = "1"
+    for _ in range(20):
+        time.sleep(1)
+        probe = sh(f"sqlite3 {db} \"select sub_id from sms where address like '%5550100' limit 1\" 2>&1")
+        if probe.strip().lstrip("-").isdigit():
+            sub_id = probe.strip()
+            break
+    log(f"probe row: {sh(f'sqlite3 -header {db} ' + chr(34) + 'select * from sms limit 1' + chr(34) + ' 2>&1')}")
+    log(f"using sub_id={sub_id}")
+    sh(f"sqlite3 {db} \"delete from sms where address like '%5550100'\"")
     now = datetime.now()
     rows = []
     for sender, days_ago, hour, body in DEMO_SMS:
@@ -128,20 +143,18 @@ def seed_sms():
         text = body.format(date=when.strftime("%d/%m/%Y"), dt=when.strftime("%d/%m/%Y %H:%M:%S"))
         ms = int(when.timestamp() * 1000)
         q = lambda v: "'" + v.replace("'", "''") + "'"
-        rows.append("INSERT INTO sms (address, date, date_sent, read, seen, status, type, body) "
-                    f"VALUES ({q(sender)}, {ms}, {ms}, 1, 1, -1, 1, {q(text)});")
+        rows.append("INSERT INTO sms (address, date, date_sent, read, seen, status, type, sub_id, body) "
+                    f"VALUES ({q(sender)}, {ms}, {ms}, 1, 1, -1, 1, {sub_id}, {q(text)});")
     local = os.path.join(DEBUG, "seed_sms.sql")
     with open(local, "w") as f:
         f.write("BEGIN;\n" + "\n".join(rows) + "\nCOMMIT;\n")
-    db = sh("ls /data/user_de/0/com.android.providers.telephony/databases/mmssms.db "
-            "/data/data/com.android.providers.telephony/databases/mmssms.db 2>/dev/null | head -1")
     log(f"sqlite3: {sh('which sqlite3')}  db: {db}")
     adb("push", local, "/data/local/tmp/seed_sms.sql")
     log("seed: " + sh(f"sqlite3 {db} < /data/local/tmp/seed_sms.sql 2>&1; sqlite3 {db} 'select count(*) from sms' 2>&1"))
     # Restart the telephony process so the provider sees the rows with fresh caches.
     sh("am force-stop com.android.providers.telephony; pkill -f com.android.phone")
     time.sleep(5)
-    count = sh("content query --uri content://sms/inbox --projection address | grep -c Row")
+    count = sh("content query --uri content://sms/inbox --projection address:sub_id 2>&1 | head -3")
     log(f"SMS in inbox via provider: {count}")
 
 
