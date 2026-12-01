@@ -20,6 +20,17 @@
 
 Hisab Sathi is a comprehensive financial tracking manager designed for Nepal. It turns bank SMS from Nepali banks and digital wallets into a clean, searchable money timeline with on-device AI assistance. 100% private, no cloud processing.
 
+> **Every rupee from eSewa, Khalti and your bank SMS, tracked on your phone. Nothing leaves it.**
+
+<p>
+<a href="https://github.com/Prarambha369/Hisab-Sathi/releases/tag/v2.1.61-preview"><img src="https://img.shields.io/badge/Download-APK_(preview)-2E7D32?style=for-the-badge&logo=android&logoColor=white" alt="Download APK (preview)"/></a>
+<a href="https://github.com/Prarambha369/Hisab-Sathi/releases/tag/prebeta-latest"><img src="https://img.shields.io/badge/Nightly-latest_main_build-555555?style=for-the-badge&logo=github" alt="Latest build from main"/></a>
+</p>
+
+**Preview release:** Hisab Sathi is in pre-beta. Download `HisabSathi-v2.1.61-preview.apk` from the [preview release](https://github.com/Prarambha369/Hisab-Sathi/releases/tag/v2.1.61-preview), open it on your Android phone (8.0 or newer) and allow installs from your browser or file manager when Android asks. Every APK is signed with the same Hisab Sathi release key, so later versions install over it. [How to verify an APK](docs/RELEASE.md).
+
+**Our privacy promise:** your SMS are read and understood on your phone, by an AI model that runs on your phone. There is no Hisab Sathi server and no account to sign up for: no uploads, no analytics, no ads. Backups are files you export and keep yourself.
+
 
 [//]: # ()
 [//]: # (⭐ **Star us on GitHub — join 100+ supporters!**)
@@ -95,44 +106,21 @@ All processing happens on your device using MediaPipe's LLM. Your financial data
 
 ## Screenshots
 
-<table>
-<tr>
-<td><img src="screenshots/home.png" width="160"/></td>
-<td><img src="screenshots/analytics.png" width="160"/></td>
-<td><img src="screenshots/chat.png" width="160"/></td>
-<td><img src="screenshots/settings.png" width="160"/></td>
-</tr>
-<tr>
-<td align="center">Home</td>
-<td align="center">Analytics</td>
-<td align="center">AI Chat</td>
-<td align="center">Settings</td>
-</tr>
-<tr>
-<td><img src="screenshots/subscriptions.png" width="160"/></td>
-<td><img src="screenshots/transactions.png" width="160"/></td>
-<td><img src="screenshots/account_detail.png" width="160"/></td>
-<td><img src="screenshots/categories.png" width="160"></td>
-</tr>
-<tr>
-<td align="center">Subscriptions</td>
-<td align="center">Transactions</td>
-<td align="center">Account Details</td>
-<td align="center">Categories</td>
-</tr>
-<tr>
-<td><img src="screenshots/budgets.png" width="160"/></td>
-<td><img src="screenshots/budget_details.png" width="160"/></td>
-<td><img src="screenshots/budget_history.png" width="160"/></td>
-<td><img src="screenshots/profile.png" width="160"></td>
-</tr>
-<tr>
-<td align="center">Budgets</td>
-<td align="center">Budget Details</td>
-<td align="center">Budget History</td>
-<td align="center">Profile</td>
-</tr>
-</table>
+<p align="center">
+<img src="docs/screenshots/home.png" width="200" alt="Home: account balance and recent transactions"/>
+<img src="docs/screenshots/transactions.png" width="200" alt="Transactions with income, expenses and net"/>
+<img src="docs/screenshots/analytics.png" width="200" alt="Analytics for the current fiscal year"/>
+</p>
+<p align="center">
+<img src="docs/screenshots/categories.png" width="200" alt="Spending by category"/>
+<img src="docs/screenshots/accounts.png" width="200" alt="Bank accounts and wallets"/>
+<img src="docs/screenshots/settings.png" width="200" alt="Settings"/>
+</p>
+<p align="center">
+<img src="docs/screenshots/demo.gif" width="240" alt="Opening analytics for the current fiscal year"/>
+</p>
+
+<sub>Screenshots use clearly fake demo SMS (made-up accounts and amounts) on an emulator; see [Refreshing the screenshots](#refreshing-the-screenshots).</sub>
 
 ## Quick Start
 
@@ -142,17 +130,41 @@ git clone https://github.com/Prarambha369/Hisab-Sathi.git
 cd Hisab-Sathi
 
 # Build APK
-./gradlew assembleDebug
+./gradlew assembleStandardDebug
 
 # Install
-adb install app/build/outputs/apk/debug/app-debug.apk
+adb install app/build/outputs/apk/standard/debug/app-standard-universal-debug.apk
 ```
+
+### Building a release APK
+
+```bash
+./gradlew :parser-core:test           # parser tests
+./gradlew assembleStandardRelease     # app-standard-universal-release.apk + per-ABI splits
+./gradlew assembleFdroidRelease       # ARM-only, no Google Play services
+ls app/build/outputs/apk/*/release/
+```
+
+Without signing properties a local release build is debug-signed: fine for your own
+phone, but it cannot update an official build. Official APKs are built by
+[`build-apk.yml`](.github/workflows/build-apk.yml) on every push to `main` and signed with
+the project's release key; see [docs/RELEASE.md](docs/RELEASE.md).
+
+Compiling `:app` needs a few GB of free RAM. On a small machine, push a branch and let
+GitHub Actions build it instead: the APKs appear under the run's *Artifacts*.
 
 ### Requirements
 
-- Android 8.0+ (API 26)
-- Android Studio Ladybug or newer
-- JDK 11
+- Android 8.0+ (API 26) to run the app
+- Android Studio Ladybug or newer, or the Android SDK command-line tools (compile SDK 36)
+- JDK 17 to run Gradle (the code targets JVM 11)
+
+### Refreshing the screenshots
+
+The images in [`docs/screenshots/`](docs/screenshots/) come from the
+[Screenshots workflow](.github/workflows/screenshots.yml) (run it from the Actions tab): it boots an emulator, fills its
+inbox with clearly fake SMS ([`scripts/screenshots/demo_sms.py`](scripts/screenshots/demo_sms.py))
+and captures the app. Never point it at a real phone.
 
 ## Tech Stack
 
