@@ -196,8 +196,11 @@ def onboarding():
         field = find(r"What should we call you", root)
         if field is not None:
             tap_node(field)
+            sh("input keyevent 123")  # move to end, then clear the prefilled name
+            for _ in range(12):
+                sh("input keyevent 67")
             sh("input text Demo")
-            sh("input keyevent 111")  # escape, hide keyboard
+            sh("input keyevent 4")  # back hides the keyboard
             time.sleep(1)
             tap(r"^Finish Setup$")
             continue
@@ -205,6 +208,7 @@ def onboarding():
         if find(r"Add Your Main Account", root) is not None and not state.get("manual"):
             state["manual"] = True
             db_report("no-accounts")
+            log("provider rows now: " + sh("content query --uri content://sms/inbox --projection address | grep -c Row"))
             with open(os.path.join(DEBUG, "logcat_scan.txt"), "w") as f:
                 f.write(adb("logcat", "-d", "-v", "time", timeout=60))
             for label, value in [(r"^Bank Name", "Nabil"), (r"^Balance$", "64210"), (r"Last 4 Digits", "0001")]:
@@ -272,6 +276,27 @@ def crawl():
     back_home()
 
 
+def final(name):
+    time.sleep(2.5)
+    shot(os.path.join(FINAL, name + ".png"))
+    debug_step(name)
+    log(f"final {name}: {screen_text()[:200]}")
+
+
+def sync_sms():
+    """Run the app's own SMS sync (More > Sync SMS) so demo transactions are imported."""
+    back_home()
+    if tap(r"^More$|More options"):
+        if tap(r"^Sync SMS$"):
+            for _ in range(30):
+                time.sleep(3)
+                if find(r"^Sync SMS$") is None and find(r"Syncing|Scanning") is None:
+                    break
+    back_home()
+    time.sleep(5)
+    db_report("after-sync")
+
+
 def main():
     adb("wait-for-device")
     log(adb("root"))
@@ -287,21 +312,45 @@ def main():
     ok = onboarding()
     log(f"onboarding ok={ok}")
     db_report("after-onboarding")
-    time.sleep(4)
-    shot(os.path.join(FINAL, "home.png"))
-    debug_step("home")
-    sh("input swipe 540 1800 540 700 600")
+    sync_sms()
+
+    # GIF source: home, scroll, analytics, back
+    sh("screenrecord --size 720x1600 --bit-rate 4000000 --time-limit 16 /sdcard/demo.mp4 >/dev/null 2>&1 &")
+    time.sleep(1.5)
+    sh("input swipe 540 1700 540 900 900"); time.sleep(2)
+    sh("input swipe 540 900 540 1700 900"); time.sleep(1.5)
+    tap(r"^Analytics$"); time.sleep(3)
+    sh("input swipe 540 1700 540 900 900"); time.sleep(2)
+    back_home(); time.sleep(3)
     time.sleep(2)
-    debug_step("home_scrolled")
-    sh("input swipe 540 700 540 1800 600")
-    time.sleep(1)
-    crawl()
+    adb("pull", "/sdcard/demo.mp4", os.path.join(FINAL, "demo.mp4"), timeout=120)
+
+    back_home()
+    final("01_home")
+    sh("input swipe 540 1800 540 800 700")
+    final("02_home_recent")
+    back_home()
+    if tap(r"^View All$"):
+        tap(r"^All Time$", wait=4)
+        final("03_transactions")
+    back_home()
     if tap(r"^Analytics$"):
-        time.sleep(3)
-        shot(os.path.join(FINAL, "analytics.png"))
-        sh("input swipe 540 1800 540 700 600")
-        time.sleep(2)
-        debug_step("analytics_scrolled")
+        tap(r"^Current FY$", wait=4)
+        final("04_analytics")
+        sh("input swipe 540 1800 540 800 700")
+        final("05_analytics_categories")
+    back_home()
+    if tap(r"^More$|More options") and tap(r"^Settings$"):
+        final("06_settings")
+        if tap(r"^Accounts$"):
+            final("07_accounts")
+            sh("input keyevent 4"); time.sleep(1.5)
+        if tap(r"^Data Privacy$"):
+            final("08_data_privacy")
+            sh("input keyevent 4"); time.sleep(1.5)
+    back_home()
+    if tap(r"View details"):
+        final("09_account_detail")
     with open(os.path.join(DEBUG, "logcat_end.txt"), "w") as f:
         f.write(adb("logcat", "-d", "-v", "time", timeout=60))
     log("done")
