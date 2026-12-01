@@ -151,9 +151,6 @@ def seed_sms():
     log(f"sqlite3: {sh('which sqlite3')}  db: {db}")
     adb("push", local, "/data/local/tmp/seed_sms.sql")
     log("seed: " + sh(f"sqlite3 {db} < /data/local/tmp/seed_sms.sql 2>&1; sqlite3 {db} 'select count(*) from sms' 2>&1"))
-    # Restart the telephony process so the provider sees the rows with fresh caches.
-    sh("am force-stop com.android.providers.telephony; pkill -f com.android.phone")
-    time.sleep(5)
     count = sh("content query --uri content://sms/inbox --projection address:sub_id 2>&1 | head -3")
     log(f"SMS in inbox via provider: {count}")
 
@@ -178,6 +175,9 @@ def onboarding():
             log("reached home")
             return True
         root, _ = dump()
+        if find(r"isn't responding", root) is not None:
+            tap(r"^Wait$")
+            continue
         # Name step
         field = find(r"What should we call you", root)
         if field is not None:
