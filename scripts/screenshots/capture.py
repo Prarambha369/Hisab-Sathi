@@ -348,15 +348,18 @@ def main():
     db_report("after-onboarding")
     sync_sms()
 
-    # GIF source: home, scroll, analytics, back
+    # GIF source: home, analytics (current fiscal year), categories, transactions.
+    # Tap-driven: swipes on the home screen land on cards and open them.
     back_home()
-    sh("screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 15 /sdcard/demo.mp4 >/dev/null 2>&1 &")
-    time.sleep(2)
-    sh("input swipe 540 1950 540 750 350"); time.sleep(2.5)
-    sh("input swipe 540 750 540 1950 350"); time.sleep(1.5)
+    sh("screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 17 /sdcard/demo.mp4 >/dev/null 2>&1 &")
+    time.sleep(2.5)
     tap(r"^Analytics$", wait=4)
-    tap(r"^Current FY$", wait=4); time.sleep(3)
-    sh("input swipe 540 1950 540 900 350"); time.sleep(3)
+    tap(r"^Current FY$", wait=4); time.sleep(2.5)
+    sh("input swipe 540 1950 540 600 300"); time.sleep(1)
+    sh("input swipe 540 1950 540 1100 300"); time.sleep(2.5)
+    tap(r"^Home$", wait=4); time.sleep(1.5)
+    tap(r"^View All$", wait=4)
+    tap(r"^All Time$", wait=4); time.sleep(3)
     time.sleep(3)
     adb("pull", "/sdcard/demo.mp4", os.path.join(FINAL, "demo.mp4"), timeout=120)
 
