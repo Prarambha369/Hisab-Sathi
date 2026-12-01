@@ -17,7 +17,8 @@ class EsewaParser : BankParser() {
 
     override fun canHandle(sender: String): Boolean {
         val upperSender = sender.uppercase()
-        return upperSender == "ESEWA_ALERT" ||
+        // "ESEWA_ALERT", "ESEWA-ALERT" and "ESEWAALERT" are the same ID; some phones drop the "_".
+        return upperSender.replace("_", "").replace("-", "") == "ESEWAALERT" ||
                 upperSender == "ESEWA" ||
                 upperSender.contains("ESEWALIMITED") ||
                 upperSender.matches(Regex("""^[A-Z]{2}-ESEWA-[A-Z]$"""))

@@ -170,7 +170,7 @@ class NewNepaliBankParsersTest {
                     )
                 )
             ),
-            handleCases = listOf("eSewa_Alert" to true)
+            handleCases = listOf("eSewa_Alert" to true, "eSewaAlert" to true, "ESEWA-ALERT" to true, "eSewa_Promo" to false)
         ) + ParserTestUtils.runFactoryTestSuite(
             listOf(
                 SimpleTestCase("NIC Asia Bank", "NICA_ALERT", "NPR", "Your 014###95001 has been Debited by NPR 880.00 on 05/06/2026 12:24:33, Remarks: LoadeSewa/369731262. NIC ASIA BANK"),
