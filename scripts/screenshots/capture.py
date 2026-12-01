@@ -136,8 +136,11 @@ def seed_sms():
     The SMS content provider silently drops inserts from anything but the default SMS
     app, so `content insert` cannot be used.
     """
-    db = sh("ls /data/user_de/0/com.android.providers.telephony/databases/mmssms.db "
-            "/data/data/com.android.providers.telephony/databases/mmssms.db 2>/dev/null | head -1")
+    # The live database is in device-encrypted storage (user_de); /data/data may hold a
+    # stale copy that the provider never reads.
+    db = "/data/user_de/0/com.android.providers.telephony/databases/mmssms.db"
+    if not sh(f"ls {db} 2>/dev/null"):
+        db = "/data/data/com.android.providers.telephony/databases/mmssms.db"
     # Deliver one SMS through the emulator modem to learn the column values the provider
     # expects (sub_id in particular: rows for other subscriptions are hidden).
     adb("emu", "sms", "send", "5550100", "Hisab Sathi demo setup message")
