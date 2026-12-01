@@ -43,7 +43,10 @@ def main():
     c.log(c.adb("root"))
     time.sleep(3)
     c.adb("wait-for-device")
-    c.seed_sms()
+    try:
+        c.seed_sms()  # not needed here; onboarding falls back to a manual account
+    except Exception as e:  # noqa: BLE001
+        c.log(f"seed_sms skipped: {e}")
     c.log(c.adb("install", "-r", "-g", c.APK, check=True, timeout=300))
     for p in ["READ_SMS", "RECEIVE_SMS", "POST_NOTIFICATIONS"]:
         c.sh(f"pm grant {c.PKG} android.permission.{p}")
