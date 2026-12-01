@@ -1,0 +1,67 @@
+name: Screenshots
+
+# Boots an emulator, installs the latest pre-beta APK, fills the inbox with clearly fake
+# demo SMS (scripts/screenshots/demo_sms.py) and captures the README screenshots.
+# Never run capture.py against a real phone: it writes SMS into the device inbox.
+# Download the images from the run's "Artifacts" section and commit the ones you want
+# to docs/screenshots/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release to take the standard APK from'
+        required: false
+        default: 'prebeta-latest'
+  push:
+    branches: [ feat/readme-preview-release ]
+    paths:
+      - 'scripts/screenshots/**'
+      - '.github/workflows/screenshots.yml'
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag || 'prebeta-latest' }}
+        run: |
+          mkdir -p apk
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*standard*.apk' -D apk
+          ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capture on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 scripts/screenshots/capture.py "$(ls apk/*.apk | head -1)" out
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: out/
+          if-no-files-found: warn
+          retention-days: 14
