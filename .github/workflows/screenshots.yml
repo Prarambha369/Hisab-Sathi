@@ -13,11 +13,6 @@ on:
         description: 'Release to take the standard APK from'
         required: false
         default: 'prebeta-latest'
-  push:
-    branches: [ feat/readme-preview-release ]
-    paths:
-      - 'scripts/screenshots/**'
-      - '.github/workflows/screenshots.yml'
 
 concurrency:
   group: screenshots-${{ github.ref }}
