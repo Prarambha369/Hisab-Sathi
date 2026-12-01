@@ -22,6 +22,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1162,7 +1163,9 @@ fun OnBoardingBottomBar(
             )
     ) {
         Row(
-            modifier = Modifier.padding(Spacing.lg).navigationBarsPadding(),
+            // imePadding keeps "Finish Setup" above the keyboard on the name/balance steps; it consumes
+            // the IME inset, so navigationBarsPadding only adds what is left (no double padding).
+            modifier = Modifier.padding(Spacing.lg).imePadding().navigationBarsPadding(),
             horizontalArrangement = if (currentStep > 1) Arrangement.SpaceBetween else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
