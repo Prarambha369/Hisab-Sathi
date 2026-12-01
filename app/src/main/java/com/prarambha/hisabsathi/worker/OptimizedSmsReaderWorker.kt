@@ -438,9 +438,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                         }
                     }
                 } else {
-                    // Check if it's from a potential financial provider (-T, -S, or -G for banks like DOP)
-                    val upperSender = sms.sender.uppercase()
-                    if (upperSender.endsWith("-T") || upperSender.endsWith("-S") || upperSender.contains("DOP")) {
+                    if (com.prarambha.hisabsathi.core.FinancialSender.isPotentialFinancialSender(sms.sender)) {
                         try {
                             // Only store as unrecognized if it's a potential financial provider AND not an OTP/Promo
                             val isTransaction = SmsFilter.isTransactionMessage(sms.body)

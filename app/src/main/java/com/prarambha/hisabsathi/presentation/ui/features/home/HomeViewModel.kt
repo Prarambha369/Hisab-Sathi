@@ -471,12 +471,12 @@ class HomeViewModel @Inject constructor(
         val expenseChange = currentExpenses - lastExpenses
         val totalChange = currentTotal - lastTotal
 
-        val monthlyChangePercent = if (lastTotal != BigDecimal.ZERO) {
-            ((totalChange.toDouble() / lastTotal.toDouble()) * 100).toInt()
-        } else if (totalChange != BigDecimal.ZERO) {
-            100 // Assume 100% growth if starting from zero
+        // Relative to the size of last month's total, so the sign always follows the change
+        // (a negative last total used to flip it, and a fall from zero showed "+100%").
+        val monthlyChangePercent = if (lastTotal.signum() != 0) {
+            ((totalChange.toDouble() / lastTotal.abs().toDouble()) * 100).toInt()
         } else {
-            0
+            100 * totalChange.signum()
         }
 
         _uiState.value = _uiState.value.copy(

@@ -70,7 +70,8 @@ constructor(
                                 hasSkippedPermission = prefs.hasSkippedSmsPermission,
                                 profileState =
                                         it.profileState.copy(
-                                                editedUserName = prefs.userName,
+                                                // "User" is only the stored default; show an empty field instead.
+                                                editedUserName = prefs.userName.takeIf { it != "User" }.orEmpty(),
                                                 editedProfileImageUri =
                                                         prefs.profileImageUri?.let {
                                                             Uri.parse(it)

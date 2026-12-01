@@ -88,8 +88,9 @@ class SubscriptionRepository @Inject constructor(
         } ?: LocalDate.now().plusDays(30)
 
         // When the SMS carries a mandate reference number (UMN), use it as the primary identifier
-        val existing = if (mandateInfo.umn != null) {
-            subscriptionDao.getSubscriptionByUmn(mandateInfo.umn!!)
+        val umn = mandateInfo.umn
+        val existing = if (umn != null) {
+            subscriptionDao.getSubscriptionByUmn(umn)
         } else {
             // For other banks or when no UMN, use merchant and amount matching
             subscriptionDao.getSubscriptionByMerchantAndAmount(

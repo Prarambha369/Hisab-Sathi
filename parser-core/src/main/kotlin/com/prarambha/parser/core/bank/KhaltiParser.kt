@@ -17,7 +17,8 @@ class KhaltiParser : BankParser() {
 
     override fun canHandle(sender: String): Boolean {
         val upperSender = sender.uppercase()
-        return upperSender == "KHALTI_ALERT" ||
+        // "KHALTI_ALERT", "KHALTI-ALERT" and "KHALTIALERT" are the same ID; some phones drop the "_".
+        return upperSender.replace("_", "").replace("-", "") == "KHALTIALERT" ||
                 upperSender == "KHALTI" ||
                 upperSender.contains("KHALTIDIGITAL") ||
                 upperSender.matches(Regex("""^[A-Z]{2}-KHALTI-[A-Z]$"""))

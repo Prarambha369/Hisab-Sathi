@@ -128,7 +128,11 @@ data class DatabaseSnapshot(
     val ruleApplications: List<RuleApplicationEntity> = emptyList(),
 
     @SerializedName("chat_messages")
-    val chatMessages: List<ChatMessage>
+    val chatMessages: List<ChatMessage>,
+
+    // Nullable: Gson skips Kotlin defaults, so backups made before v49 deserialize this as null.
+    @SerializedName("ird_bills")
+    val irdBills: List<IrdBillEntity>? = null
 )
 
 /**

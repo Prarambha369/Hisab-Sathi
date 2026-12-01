@@ -3,12 +3,13 @@ package com.prarambha.parser.core.bank
 import com.prarambha.parser.core.test.ExpectedTransaction
 import com.prarambha.parser.core.test.ParserTestCase
 import com.prarambha.parser.core.test.ParserTestUtils
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
 import java.math.BigDecimal
 
 class NMBBankParserTest {
-    @Test
-    fun `test NMB Bank Parser comprehensive test suite`() {
+    @TestFactory
+    fun `test NMB Bank Parser comprehensive test suite`(): List<DynamicTest> {
         val parser = NMBBankParser()
 
         ParserTestUtils.printTestHeader(
@@ -80,7 +81,7 @@ Your  Esewa Wallet Load for 9850000007 of 300.00 is successful on 24-May-2025 18
         )
 
         val result =
-            ParserTestUtils.runTestSuite(parser, testCases, handleCases, "NMB Bank Parser Tests")
+        return ParserTestUtils.runTestSuite(parser, testCases, handleCases, "NMB Bank Parser Tests")
 
     }
 }

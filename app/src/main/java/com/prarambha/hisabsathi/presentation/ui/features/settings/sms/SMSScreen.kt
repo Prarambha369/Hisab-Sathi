@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -48,6 +49,11 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -67,6 +73,8 @@ import com.prarambha.hisabsathi.presentation.ui.theme.blue_dark
 import com.prarambha.hisabsathi.presentation.ui.theme.blue_light
 import com.prarambha.hisabsathi.presentation.ui.theme.cyan_dark
 import com.prarambha.hisabsathi.presentation.ui.theme.cyan_light
+import com.prarambha.hisabsathi.presentation.ui.theme.green_dark
+import com.prarambha.hisabsathi.presentation.ui.theme.green_light
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeEffectScope
@@ -90,6 +98,16 @@ fun SMSScreen(
     val unreportedCount by settingsViewModel.unreportedSmsCount.collectAsStateWithLifecycle()
 
     var showSmsScanDialog by remember { mutableStateOf(false) }
+    var showWalletDialog by remember { mutableStateOf(false) }
+
+    // Notification access is granted in system settings, so re-check whenever the screen resumes.
+    val context = LocalContext.current
+    var walletAccess by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        walletAccess = NotificationManagerCompat.getEnabledListenerPackages(context)
+            .contains(context.packageName)
+        onPauseOrDispose { }
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scrollBehaviorSmall = TopAppBarDefaults.pinnedScrollBehavior()
@@ -195,6 +213,49 @@ fun SMSScreen(
                         padding = PaddingValues(0.dp)
                     )
 
+                    // eSewa / Khalti app notifications
+                    ListItem(
+                        headline = {
+                            Text(
+                                text = "Wallet notifications",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        supporting = {
+                            Text(
+                                text = if (walletAccess) "On: eSewa and Khalti payments are recorded from their notifications"
+                                else "Off: record eSewa and Khalti payments that don't come by SMS",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leading = {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(color = green_light, shape = CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = green_dark
+                                )
+                            }
+                        },
+                        trailing = {
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = { showWalletDialog = true },
+                        shape = ListItemPosition.Middle.toShape(),
+                        padding = PaddingValues(0.dp)
+                    )
+
                     // Unrecognized Bank Messages
                     ListItem(
                         headline = {
@@ -256,6 +317,36 @@ fun SMSScreen(
 
                 Spacer(modifier = Modifier.height(Spacing.xl))
             }
+        }
+
+        if (showWalletDialog) {
+            AlertDialog(
+                onDismissRequest = { showWalletDialog = false },
+                title = { Text("Wallet notifications") },
+                text = {
+                    Text(
+                        "eSewa and Khalti announce most payments with an app notification instead of an SMS. " +
+                            "With notification access, Hisab Sathi reads only those two apps' notifications, " +
+                            "on your phone, and adds the payments. Other apps' notifications are ignored and " +
+                            "nothing is sent anywhere.\n\n" +
+                            "On Android 13 and later, if the switch is greyed out: open App info for Hisab Sathi, " +
+                            "tap ⋮ → Allow restricted settings, then try again.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showWalletDialog = false
+                        context.startActivity(
+                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }) { Text(if (walletAccess) "Turn off" else "Turn on") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showWalletDialog = false }) { Text("Cancel") }
+                }
+            )
         }
 
         // SMS Scan Period Dialog

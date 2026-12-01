@@ -172,6 +172,7 @@ class BackupImporter @Inject constructor(
                 }
                 database.ruleDao().deleteAllRules()
                 database.ruleApplicationDao().deleteAllApplications()
+                database.irdBillDao().deleteAllBills()
                 
                 // Import all data
                 backup.database.categories.forEach { category ->
@@ -226,6 +227,11 @@ class BackupImporter @Inject constructor(
 
                 backup.database.ruleApplications.forEach { app ->
                     database.ruleApplicationDao().insertApplication(app)
+                }
+
+                // Transaction ids are kept as-is above, so bill links stay valid.
+                backup.database.irdBills.orEmpty().forEach { bill ->
+                    database.irdBillDao().insertBill(bill)
                 }
                 
                 // Import preferences
@@ -358,6 +364,7 @@ class BackupImporter @Inject constructor(
                 importSubscriptionsWithMerge(backup.database.subscriptions)
                 importMerchantMappingsWithMerge(backup.database.merchantMappings)
                 importBudgetsWithMerge(backup.database.budgets, backup.database.budgetCategoryLimits)
+                importIrdBillsWithMerge(backup.database.irdBills.orEmpty(), transactionIdMap)
                 
                 // Import preferences (merge with existing)
                 importPreferences(backup.preferences)
@@ -427,6 +434,28 @@ class BackupImporter @Inject constructor(
             database.merchantMappingDao().insertMapping(mapping)
         }
     }
+
+    /**
+     * Import IRD prize bills, remapping transaction links and skipping bills already present.
+     */
+    private suspend fun importIrdBillsWithMerge(
+        bills: List<IrdBillEntity>,
+        transactionIdMap: Map<Long, Long>
+    ) {
+        val existing = database.irdBillDao().getAllBillsList()
+        val linkedTransactions = existing.mapNotNull { it.transactionId }.toSet()
+        val existingKeys = existing.map { irdBillKey(it) }.toSet()
+        bills.forEach { bill ->
+            val newTxId = bill.transactionId?.let { transactionIdMap[it] }
+            if (newTxId != null && newTxId in linkedTransactions) return@forEach
+            val remapped = bill.copy(id = 0, transactionId = newTxId)
+            if (newTxId == null && irdBillKey(remapped) in existingKeys) return@forEach
+            database.irdBillDao().insertBill(remapped)
+        }
+    }
+
+    private fun irdBillKey(bill: IrdBillEntity): String =
+        "${bill.sellerName}|${bill.billNumber}|${bill.amount.stripTrailingZeros().toPlainString()}|${bill.purchaseDate.toLocalDate()}"
 
     /**
      * Import budgets with merge and ID remapping

@@ -11,6 +11,7 @@ import com.prarambha.hisabsathi.data.database.dao.CardDao
 import com.prarambha.hisabsathi.data.database.dao.CategoryDao
 import com.prarambha.hisabsathi.data.database.dao.ChatDao
 import com.prarambha.hisabsathi.data.database.dao.ExchangeRateDao
+import com.prarambha.hisabsathi.data.database.dao.IrdBillDao
 import com.prarambha.hisabsathi.data.database.dao.MerchantMappingDao
 import com.prarambha.hisabsathi.data.database.dao.RuleApplicationDao
 import com.prarambha.hisabsathi.data.database.dao.RuleDao
@@ -24,9 +25,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import com.prarambha.hisabsathi.R
 import com.prarambha.hisabsathi.utils.IconResolutionUtils
 
@@ -216,16 +214,22 @@ object DatabaseModule {
     fun provideBudgetDao(database: HisabSathiDatabase): BudgetDao {
         return database.budgetDao()
     }
+
+    @Provides
+    @Singleton
+    fun provideIrdBillDao(database: HisabSathiDatabase): IrdBillDao {
+        return database.irdBillDao()
+    }
 }
 /** Database callback to seed initial data when database is first created */
 class DatabaseCallback(private val context: Context) : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         super.onCreate(db)
         // Seed default categories and subcategories for new installations
-        CoroutineScope(Dispatchers.IO).launch { 
-            seedCategories(db, context)
-            seedSubcategories(db, context)
-        }
+        // Seed synchronously: onCreate runs before Room hands out the database, so the
+        // first queries always see the default categories.
+        seedCategories(db, context)
+        seedSubcategories(db, context)
     }
     private fun seedCategories(db: SupportSQLiteDatabase, context: Context) {
         val categories = listOf(
@@ -239,7 +243,7 @@ class DatabaseCallback(private val context: Context) : RoomDatabase.Callback() {
             ),
             CategoryData(
                 name = "Transport",
-                description = "Uber, Ola and other modes of transport.",
+                description = "Pathao, inDrive, bus, taxi and other transport.",
                 iconResId = R.drawable.type_travel_transport_airplane,
                 color = "#0066CC",
                 isIncome = false,

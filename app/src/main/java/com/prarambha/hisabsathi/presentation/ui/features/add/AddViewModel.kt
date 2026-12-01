@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.presentation.ui.features.add
 
+import com.prarambha.hisabsathi.core.Constants
 import com.prarambha.hisabsathi.BuildConfig
 
 import com.prarambha.hisabsathi.utils.SubscriptionUtils
@@ -318,7 +319,7 @@ constructor(
         _transactionUiState.update { currentState -> 
             currentState.copy(
                 selectedAccount = account,
-                currency = account?.currency ?: "NPR"
+                currency = account?.currency ?: Constants.DEFAULT_CURRENCY
             ) 
         }
     }
@@ -505,7 +506,7 @@ constructor(
         _subscriptionUiState.update { currentState -> 
             currentState.copy(
                 selectedAccount = account,
-                currency = account?.currency ?: "NPR"
+                currency = account?.currency ?: Constants.DEFAULT_CURRENCY
             ) 
         }
     }
@@ -670,7 +671,7 @@ data class TransactionUiState(
     val isRecurring: Boolean = false,
     val selectedAccount: AccountBalanceEntity? = null,
     val targetAccount: AccountBalanceEntity? = null,
-    val currency: String = "NPR",
+    val currency: String = Constants.DEFAULT_CURRENCY,
     val isLoading: Boolean = false,
     val error: String? = null
 ) {
@@ -699,7 +700,7 @@ data class SubscriptionUiState(
     val subcategory: String? = null,
     val categoryError: String? = null,
     val selectedAccount: AccountBalanceEntity? = null,
-    val currency: String = "NPR",
+    val currency: String = Constants.DEFAULT_CURRENCY,
     val notes: String = "",
     val isCustomCycle: Boolean = false,
     val customCycleCount: Int = 1,

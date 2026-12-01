@@ -29,7 +29,7 @@ object CurrencyFormatter {
     /** Formats an NPR amount as "रु 1,23,456". */
     fun formatNpr(amount: BigDecimal, minFraction: Int = 0, maxFraction: Int = 2): String {
         val sign = if (amount.signum() < 0) "-" else ""
-        return "$sign${CurrencySymbols.getSymbol("NPR")} ${lakhGrouped(amount.abs(), minFraction, maxFraction)}"
+        return "$sign${CurrencySymbols.getSymbol(Constants.DEFAULT_CURRENCY)} ${lakhGrouped(amount.abs(), minFraction, maxFraction)}"
     }
 
     /**
@@ -62,7 +62,7 @@ object CurrencyFormatter {
      * Formats a BigDecimal amount as currency with the specified currency code
      */
     fun formatCurrency(amount: BigDecimal, currencyCode: String = Constants.DEFAULT_CURRENCY): String {
-        if (currencyCode.equals("NPR", ignoreCase = true)) return formatNpr(amount)
+        if (currencyCode.equals(Constants.DEFAULT_CURRENCY, ignoreCase = true)) return formatNpr(amount)
         return try {
             val locale = CURRENCY_LOCALES[currencyCode] ?: Locale.US
             val formatter = NumberFormat.getCurrencyInstance(locale)
@@ -134,14 +134,14 @@ object CurrencyFormatter {
      * Returns NPR as default for unknown banks
      */
     fun getBankBaseCurrency(bankName: String?): String {
-        if (bankName == null) return "NPR"
+        if (bankName == null) return Constants.DEFAULT_CURRENCY
 
         // Try to find a parser that can handle this bank name
         return try {
             val parser = BankParserFactory.getParser(bankName)
-            parser?.getCurrency() ?: "NPR"
+            parser?.getCurrency() ?: Constants.DEFAULT_CURRENCY
         } catch (e: Exception) {
-            "NPR"
+            Constants.DEFAULT_CURRENCY
         }
     }
 }

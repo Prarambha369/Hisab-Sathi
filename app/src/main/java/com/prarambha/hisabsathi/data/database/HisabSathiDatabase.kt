@@ -15,6 +15,7 @@ import com.prarambha.hisabsathi.data.database.dao.CardDao
 import com.prarambha.hisabsathi.data.database.dao.CategoryDao
 import com.prarambha.hisabsathi.data.database.dao.ChatDao
 import com.prarambha.hisabsathi.data.database.dao.ExchangeRateDao
+import com.prarambha.hisabsathi.data.database.dao.IrdBillDao
 import com.prarambha.hisabsathi.data.database.dao.MerchantMappingDao
 import com.prarambha.hisabsathi.data.database.dao.RuleApplicationDao
 import com.prarambha.hisabsathi.data.database.dao.RuleDao
@@ -30,6 +31,7 @@ import com.prarambha.hisabsathi.data.database.entity.CardEntity
 import com.prarambha.hisabsathi.data.database.entity.CategoryEntity
 import com.prarambha.hisabsathi.data.database.entity.ChatMessage
 import com.prarambha.hisabsathi.data.database.entity.ExchangeRateEntity
+import com.prarambha.hisabsathi.data.database.entity.IrdBillEntity
 import com.prarambha.hisabsathi.data.database.entity.MerchantMappingEntity
 import com.prarambha.hisabsathi.data.database.entity.RuleApplicationEntity
 import com.prarambha.hisabsathi.data.database.entity.RuleEntity
@@ -64,9 +66,10 @@ import com.prarambha.hisabsathi.data.database.entity.UnrecognizedSmsEntity
             ExchangeRateEntity::class,
             SubcategoryEntity::class,
             BudgetEntity::class,
-            BudgetCategoryLimitEntity::class
+            BudgetCategoryLimitEntity::class,
+            IrdBillEntity::class
         ],
-    version = 48,
+    version = 49,
     exportSchema = true,
     autoMigrations =
         [
@@ -91,7 +94,9 @@ import com.prarambha.hisabsathi.data.database.entity.UnrecognizedSmsEntity
             AutoMigration(from = 45, to = 46, spec = Migration45To46::class),
             AutoMigration(from = 46, to = 47, spec = Migration46To47::class),
             // 48: currency column defaults INR -> NPR (Nepal-only). Existing rows are unchanged.
-            AutoMigration(from = 47, to = 48)
+            AutoMigration(from = 47, to = 48),
+            // 49: ird_bills table for the IRD Taxpayer Incentive Gift Programme tracker.
+            AutoMigration(from = 48, to = 49)
         ]
 )
 @TypeConverters(Converters::class)
@@ -109,6 +114,7 @@ abstract class HisabSathiDatabase : RoomDatabase() {
     abstract fun exchangeRateDao(): ExchangeRateDao
     abstract fun subcategoryDao(): SubcategoryDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun irdBillDao(): IrdBillDao
 
     companion object {
         const val DATABASE_NAME = "hisabsathi_database"
@@ -850,11 +856,7 @@ class Migration45To46 : AutoMigrationSpec {
             "Tea & Coffee" to "type_beverages_tea",
             "Fast Food" to "type_food_hamburger",
             "Snacks" to "type_snack_cookie",
-            "Swiggy" to "ic_brand_swiggy",
-            "Zomato" to "ic_brand_zomato",
             "Sweets" to "type_sweet_cupcake",
-            "Uber" to "ic_brand_uber",
-            "Rapido" to "ic_brand_rapido",
             "Auto" to "type_travel_transport_auto_rickshaw",
             "Cab" to "type_travel_transport_taxi",
             "Train" to "type_travel_transport_high_speed_train",
@@ -897,16 +899,12 @@ class Migration46To47 : AutoMigrationSpec {
             "Tea & Coffee" to "type_beverages_tea",
             "Fast Food" to "type_food_hamburger",
             "Snacks" to "type_snack_cookie",
-            "Swiggy" to "ic_brand_swiggy",
-            "Zomato" to "ic_brand_zomato",
             "Sweets" to "type_sweet_cupcake",
             "Liquor" to "type_beverages_beer",
             "Beverages" to "type_beverages_bubble_tea",
             "Date" to "type_food_sushi",
             "Pizza" to "type_food_pizza",
             "Tiffin" to "type_food_bento_box",
-            "Uber" to "ic_brand_uber",
-            "Rapido" to "ic_brand_rapido",
             "Auto" to "type_travel_transport_auto_rickshaw",
             "Cab" to "type_travel_transport_taxi",
             "Train" to "type_travel_transport_high_speed_train",
@@ -945,7 +943,6 @@ class Migration46To47 : AutoMigrationSpec {
             "Eggs" to "type_groceries_egg",
             "Bakery" to "type_groceries_baguette_bread",
             "Dairy" to "type_groceries_glass_of_milk",
-            "Zepto" to "ic_brand_zepto",
             "Essentials" to "type_groceries_basket",
             "Toiletries" to "type_groceries_soap",
             "Decor" to "type_flower_and_tree_hibiscus",
@@ -970,7 +967,6 @@ class Migration46To47 : AutoMigrationSpec {
             "Visa fees" to "type_travel_transport_ticket",
             "Hostel" to "type_finance_classical_building",
             "Airbnb" to "ic_brand_airbnb",
-            "Oyo" to "ic_brand_oyo",
             "Medicines" to "type_health_pill",
             "Hospital" to "type_health_hospital",
             "Clinic" to "type_health_stethoscope",
@@ -1027,20 +1023,15 @@ class Migration46To47 : AutoMigrationSpec {
             "Apple Tv" to "ic_brand_apple_tv",
             "Apple Music" to "ic_brand_apple_music",
             "Bumble" to "ic_brand_bumble",
-            "JioCinema" to "ic_brand_jiocinema",
             "Google Play" to "ic_brand_google_play",
             "Xbox" to "ic_brand_xbox",
             "PlayStation" to "ic_brand_playstation",
             "Disney Plus" to "ic_brand_disney_plus",
-            "Zee5" to "ic_brand_zee5",
             "ChatGPT" to "ic_brand_chatgpt",
             "Claude" to "ic_brand_claude",
             "Grok" to "ic_brand_grok",
             "House" to "type_event_and_place_house",
             "Credit Card" to "type_finance_credit_card",
-            "Simpl" to "ic_brand_simpl",
-            "Slice" to "ic_brand_slice",
-            "lazypay" to "ic_brand_lazypay",
             "Amazon Pay" to "ic_brand_amazon",
             "Mutual Funds" to "type_flower_and_tree_herb",
             "Stocks" to "type_finance_chart_increasing",
@@ -1059,13 +1050,8 @@ class Migration46To47 : AutoMigrationSpec {
             "Health" to "type_health_drop_of_blood",
             "Life" to "type_health_mending_heart",
             "Income Tax" to "type_finance_chart_increasing",
-            "GST" to "type_finance_tax_due",
             "Property Tax" to "type_finance_classical_building",
-            "UPI Lite" to "type_finance_bank",
-            "Paytm" to "ic_brand_paytm",
             "Amazon" to "ic_brand_amazon",
-            "PhonePe" to "ic_brand_phonepe",
-            "Google pay" to "ic_brand_google_pay",
             "Necessities" to "type_stationary_pencil",
             "Medical" to "type_health_pill",
             "Care" to "type_health_adhesive_bandage",

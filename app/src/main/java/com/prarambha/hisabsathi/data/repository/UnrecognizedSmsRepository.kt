@@ -1,9 +1,13 @@
 package com.prarambha.hisabsathi.data.repository
 
+import com.prarambha.hisabsathi.core.FinancialSender
 import com.prarambha.hisabsathi.data.database.dao.UnrecognizedSmsDao
 import com.prarambha.hisabsathi.data.database.entity.UnrecognizedSmsEntity
 import kotlinx.coroutines.flow.Flow
+import com.prarambha.parser.core.SmsFilter
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,6 +43,24 @@ class UnrecognizedSmsRepository @Inject constructor(
      * Insert a new unrecognized SMS
      */
     suspend fun insert(sms: UnrecognizedSmsEntity): Long = dao.insert(sms)
+
+    /**
+     * Keeps a message that no parser could read, if it looks like a transaction from a possible
+     * bank or wallet (see [FinancialSender]), so the user can report it. Returns true if stored.
+     */
+    suspend fun rememberIfFinancial(sender: String, body: String, timestamp: Long): Boolean {
+        if (!FinancialSender.isPotentialFinancialSender(sender)) return false
+        if (!SmsFilter.isTransactionMessage(body)) return false
+        if (exists(sender, body)) return false
+        insert(
+            UnrecognizedSmsEntity(
+                sender = sender,
+                smsBody = body,
+                receivedAt = LocalDateTime.ofInstant(Instant.ofEpochMilli(timestamp), ZoneId.systemDefault())
+            )
+        )
+        return true
+    }
     
     /**
      * Mark messages as reported

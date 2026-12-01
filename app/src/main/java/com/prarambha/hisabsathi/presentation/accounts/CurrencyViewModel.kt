@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.presentation.accounts
 
+import com.prarambha.hisabsathi.core.Constants
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -101,7 +102,7 @@ class CurrencyViewModel @Inject constructor(
 
                 val baseCurrencyCode = currencyRepository.baseCurrencyCode.first()
                 val selectedCurrency = currencies.find { it.code.equals(baseCurrencyCode, ignoreCase = true) } 
-                    ?: currencies.find { it.code == "USD" }
+                    ?: currencies.find { it.code == Constants.DEFAULT_CURRENCY }
                     ?: currencies.firstOrNull()
 
                 _uiState.update {

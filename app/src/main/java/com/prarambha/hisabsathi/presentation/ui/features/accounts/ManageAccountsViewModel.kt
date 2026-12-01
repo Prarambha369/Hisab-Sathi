@@ -414,19 +414,19 @@ constructor(
 
                 // Get card info first to know if there's a balance to copy
                 val card = cardRepository.getCardById(cardId)
-                val hasBalance = card?.lastBalance != null
 
                 // Link the card to the account
                 cardRepository.linkCardToAccount(cardId, accountLast4)
 
                 // If card had a balance, copy it to the account
-                if (card != null && hasBalance) {
+                val cardBalance = card?.lastBalance
+                if (card != null && cardBalance != null) {
                     try {
                         val insertedId =
                                 accountBalanceRepository.insertBalanceUpdate(
                                         bankName = card.bankName,
                                         accountLast4 = accountLast4,
-                                        balance = card.lastBalance!!,
+                                        balance = cardBalance,
                                         timestamp = card.lastBalanceDate ?: LocalDateTime.now(),
                                         smsSource = card.lastBalanceSource,
                                         sourceType = "CARD_LINK"

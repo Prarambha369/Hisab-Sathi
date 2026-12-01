@@ -56,7 +56,7 @@ tasksGenai = "0.10.29"  # MediaPipe Tasks GenAI
 
 ## Supported Financial Institutions (Nepal-Only)
 
-**8 parsers actively maintained in `parser-core/src/main/kotlin/com/prarambha/parser/core/bank/`:**
+**20 parsers actively maintained in `parser-core/src/main/kotlin/com/prarambha/parser/core/bank/`:**
 
 ### Digital Wallets
 - `EsewaParser.kt` — eSewa
@@ -69,6 +69,22 @@ tasksGenai = "0.10.29"  # MediaPipe Tasks GenAI
 - `LaxmiBankParser.kt` — Laxmi Sunrise Bank
 - `SiddharthaBankParser.kt` — Siddhartha Bank
 - `EverestBankParser.kt` — Everest Bank
+- `NicAsiaBankParser.kt` — NIC Asia Bank
+- `GlobalImeBankParser.kt` — Global IME Bank
+- `PrabhuBankParser.kt` — Prabhu Bank
+- `NepalBankParser.kt` — Nepal Bank Ltd
+- `NimbBankParser.kt` — Nepal Investment Mega Bank (sender ID unconfirmed)
+- `CitizensBankParser.kt` — Citizens Bank International
+- `MachhapuchchhreBankParser.kt` — Machhapuchchhre Bank
+- `StandardCharteredNepalParser.kt` — Standard Chartered Bank Nepal (format unconfirmed)
+- `NepalSbiBankParser.kt` — Nepal SBI Bank
+- `PrimeCommercialBankParser.kt` — Prime Commercial Bank
+
+### Development Banks & Finance Companies
+- `LumbiniBikasBankParser.kt` — Lumbini Bikas Bank
+- `ManjushreeFinanceParser.kt` — Manjushree Finance
+
+Shared amount/account/remarks helpers live in `NepaliSms.kt`. Parser tests must be `@TestFactory` methods returning `ParserTestUtils.runTestSuite(...)`: a plain `@Test` silently runs nothing. Samples must come from real alerts (cite the source in the parser KDoc).
 
 > ⚠️ **Do not add non-Nepali bank parsers**. The project scope is exclusively Nepal-focused with NPR currency support.
 
@@ -166,8 +182,11 @@ import androidx.room.*
 - **Currency**: NPR is the base currency. Use `Constants.DEFAULT_CURRENCY` for every default or fallback, never a literal code. Format NPR with `CurrencyFormatter.formatNpr` (`रु 1,23,456`). Other currencies stay selectable for foreign-currency transactions only.
 - **Fiscal year**: "Current FY" starts on Shrawan 1, which `nepalFiscalYearStart()` in `presentation/common/Filters.kt` approximates as 16 July.
 - **Nepal-only content**: sample data, seed subcategories, placeholders, rule templates, `CategoryMapping` keywords and `BrandIcons` must use Nepali institutions and merchants. Remove India or other upstream leftovers when you find them; don't flag them as open questions.
+- **Wallet notifications**: `service/WalletNotificationListener` reads only the packages in `domain/wallet/WalletNotifications.PACKAGES` (eSewa `com.f1soft.esewa`, Khalti `com.khalti`), opt-in via Settings → SMS. It feeds the existing parsers with the wallet's sender ID and skips payments already saved from the SMS (same amount, type and bank within 15 min).
+- **Unrecognized messages**: `core/FinancialSender` decides which unparsed SMS are kept for reporting (alphanumeric IDs and 4-6 digit short codes; never phone numbers or telecom operators). Keep it Nepal-specific. The SMS parsing issue form's institution dropdown must list exactly `GitHubIssues.FORM_INSTITUTIONS`.
 - **On-device AI models**: the downloadable catalog lives in `data/model/AiModel.kt` (`AiModelCatalog`); device labels come from `ModelAdvisor.rate()`. Only add MediaPipe `.task` files that download without a Hugging Face login: check with `curl -sI -r 0-15 -L <url>` (206 = OK, 401 = gated, e.g. Gemma). `.litertlm` files (Qwen 3) need LiteRT-LM and won't load. Set `sizeBytes` from the `x-linked-size` header and `contextTokens` from the file's `ekvN`. Never rename `qwen2.5-1.5b-instruct.task`: existing installs already have it.
-- **Database**: version 48. Changing a `@ColumnInfo(defaultValue = …)` changes the schema, so add an `AutoMigration` and commit the new `app/schemas/.../<n>.json`. Never edit older schema JSONs.
+- **Database**: version 49. Changing a `@ColumnInfo(defaultValue = …)` changes the schema, so add an `AutoMigration` and commit the new `app/schemas/.../<n>.json`. Never edit older schema JSONs. KSP writes that JSON during a build; since local builds aren't run, download it from the `room-schemas` artifact of the Tests workflow and commit it. New backup lists must be nullable in `BackupModels` (Gson ignores Kotlin defaults).
+- **IRD Bill Prize** (`presentation/ui/features/irdprize/`, `domain/irdprize/`, `data/irdprize/`, table `ird_bills`): tracker for IRD's Taxpayer Incentive Gift Programme. Bill photos are read on the phone: Tesseract (`data/irdprize/BillTextRecognizer.kt`, both flavors, `cz.adaptech.tesseract4android` from JitPack, eng+nep tessdata_fast downloaded once on first scan), then `BillTextParser`, then the optional on-device LLM (`BillAiPrompt`, answers kept only if they appear in the OCR text). Enrollment happens in an in-app WebView of the official portal (`IrdPortalScreen`): it fills the named text fields (`bill_number`, `seller_pan_no`, `billed_total_amount`, `name`, `mobile_number`, `address`), the user picks the date, solves Turnstile and submits, and the coupon is read back from the portal's `receipt_prize_public_history_v1` localStorage. Validation mirrors the portal: amount at least NPR 100, PAN 9 digits, bill no. `[0-9A-Za-z./_-]{1,40}`, 12-digit coupon, manual enrollment cash only, purchases from Shrawan 1 2083 (2026-07-17). BS dates use `NepaliDate` (BS 2000-2090). Pure-Kotlin domain tests can be run without Gradle by compiling with the cached `kotlin-compiler-embeddable` jar. Prize amounts and draw dates change, so don't hard-code them.
 
 ---
 
@@ -218,7 +237,7 @@ import androidx.room.*
 
 ### Privacy & Security
 - **NEVER** log raw SMS content, account numbers, or PII to Logcat in release builds
-- **NEVER** transmit financial data to external servers
+- **NEVER** transmit financial data to external servers. Sole exception: the IRD Bill Prize portal view sends a bill's details to `prize.ird.gov.np` only when the user presses Submit on IRD's own form (never auto-submit, never alter its requests, never bypass its Cloudflare check)
 - Use `BuildConfig.DEBUG` guards for debug logging
 
 ---

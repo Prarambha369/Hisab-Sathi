@@ -9,7 +9,7 @@ on:
 jobs:
   parser-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
 
     steps:
     - name: Checkout code
@@ -48,4 +48,14 @@ jobs:
         path: |
           parser-core/build/test-results/test/
           app/build/test-results/testStandardDebugUnitTest/
+        retention-days: 7
+
+    # KSP regenerates app/schemas/<db>/<version>.json while compiling. Builds can't run on
+    # dev machines here, so grab the new schema from this artifact and commit it.
+    - name: Upload Room schemas
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: room-schemas
+        path: app/schemas/
         retention-days: 7

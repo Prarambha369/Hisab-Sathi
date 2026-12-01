@@ -62,8 +62,10 @@ class BackupExporter @Inject constructor(
                 if (config.privacy == ExportPrivacy.FULL && config.includeTransactionalData) {
                     val filesDir = context.filesDir
                     // Collect all unique attachment paths
-                    val allAttachments = backup.database.transactions
-                        .flatMap { it.attachments.split(",") }
+                    val allAttachments = (
+                        backup.database.transactions.flatMap { it.attachments.split(",") } +
+                            backup.database.irdBills.orEmpty().mapNotNull { it.photoPath }
+                        )
                         .filter { it.isNotBlank() }
                         .toSet()
 
@@ -119,6 +121,7 @@ class BackupExporter @Inject constructor(
         val budgetCategoryLimits = if (config.includeBudgets) database.budgetDao().getAllCategoryLimits().first() else emptyList()
         val subcategories = if (config.includeProfileData) database.subcategoryDao().getAllSubcategories().first() else emptyList()
         val rules = if (config.includeAppPreferences) database.ruleDao().getAllRules().first() else emptyList()
+        val irdBills = if (config.includeTransactionalData) database.irdBillDao().getAllBillsList() else emptyList()
         val ruleApplications = if (config.includeTransactionalData) database.ruleApplicationDao().getRecentApplications(1000).first() else emptyList() // Limit to recent apps for backup size
         
         // Get preferences from repository
@@ -184,7 +187,12 @@ class BackupExporter @Inject constructor(
                 budgetCategoryLimits = budgetCategoryLimits,
                 subcategories = subcategories,
                 rules = rules,
-                ruleApplications = ruleApplications
+                ruleApplications = ruleApplications,
+                irdBills = if (config.privacy == ExportPrivacy.ANONYMOUS) {
+                    irdBills.map { it.copy(sellerName = "Merchant", sellerPan = null, note = null, photoPath = null) }
+                } else {
+                    irdBills
+                }
             ),
             preferences = PreferencesSnapshot(
                 theme = ThemePreferences(

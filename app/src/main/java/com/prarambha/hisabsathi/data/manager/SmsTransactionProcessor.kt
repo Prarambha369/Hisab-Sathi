@@ -49,7 +49,9 @@ class SmsTransactionProcessor @Inject constructor(
     data class ProcessingResult(
         val success: Boolean,
         val transactionId: Long? = null,
-        val reason: String? = null
+        val reason: String? = null,
+        /** True when no parser took the message or the parser couldn't read it (worth keeping for a report). */
+        val unparsed: Boolean = false
     )
 
     /**
@@ -69,14 +71,16 @@ class SmsTransactionProcessor @Inject constructor(
             // Get the appropriate parser for this sender
             val parser = BankParserFactory.getParser(sender) ?: return ProcessingResult(
                 false,
-                reason = "No parser found for sender: $sender"
+                reason = "No parser found for sender: $sender",
+                unparsed = true
             )
 
             // Parse the SMS
             val parsedTransaction =
                 parser.parse(body, sender, timestamp) ?: return ProcessingResult(
                     false,
-                    reason = "Could not parse transaction from SMS"
+                    reason = "Could not parse transaction from SMS",
+                    unparsed = true
                 )
 
             if (BuildConfig.DEBUG) Log.d(TAG, "Parsed transaction: ${parsedTransaction.amount} from ${parsedTransaction.bankName}")

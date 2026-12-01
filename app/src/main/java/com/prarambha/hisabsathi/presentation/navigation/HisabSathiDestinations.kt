@@ -200,8 +200,6 @@ data class Transactions(
 
 @Serializable object UnrecognizedSms
 
-@Serializable object Faq
-
 @Serializable object Rules
 
 @Serializable data class CreateRule(val ruleId: String? = null)
@@ -217,6 +215,11 @@ data class Transactions(
 @Serializable object DataPrivacy
 
 @Serializable object AiModels
+
+@Serializable object IrdPrize
+
+/** prize.ird.gov.np in-app; [billId] pre-fills the form, [claim] fills the prize-claim form. */
+@Serializable data class IrdPrizePortal(val billId: Long? = null, val claim: Boolean = false)
 
 
 @Serializable object NotificationSettings

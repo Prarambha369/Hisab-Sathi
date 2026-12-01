@@ -14,7 +14,10 @@ Yes, free and open source (GPL-3.0). No ads, no subscriptions, no paid tier.
 Android 8.0 (Oreo) or newer. The AI assistant needs more memory: see [AI assistant](#ai-assistant).
 
 **Do I need an account or internet?**
-No account. Tracking works fully offline. The internet is only used to download an AI model you choose, to fetch exchange rates for foreign-currency transactions, and (standard build) to check Google Play for updates.
+No account. Tracking works fully offline. The internet is only used to download an AI model you choose, to fetch exchange rates for foreign-currency transactions, (standard build) to check Google Play for updates, and when you open IRD's Bill Prize portal yourself.
+
+**How does Bill Prize work?**
+Settings → Bill Prize. Scan a VAT/PAN bill with the camera or pick a photo: the phone reads the seller, PAN, bill number, date and total (standard build; the downloaded AI model fills gaps if you have one). Check the fields and save. For cash bills of Rs 100 or more from Shrawan 1, 2083, tap **Enroll**: IRD's official portal opens in the app with the form filled in. Set the bill date if it isn't today, complete the check and press Submit; the 12-digit coupon is saved automatically. QR/wallet payments are entered by IRD automatically. Keep the original bill: winners must show it.
 
 ## Banks and SMS
 

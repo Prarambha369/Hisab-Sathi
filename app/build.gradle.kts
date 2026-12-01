@@ -221,6 +221,9 @@ dependencies {
     // Google Play In-App Reviews (only for standard flavor)
     "standardImplementation"(libs.review)
     "standardImplementation"(libs.review.ktx)
+
+    // On-device bill text recognition for the IRD Bill Prize scanner (Tesseract, both flavors)
+    implementation(libs.tesseract4android)
     
     testImplementation(libs.junit)
     testImplementation(libs.androidx.room.testing)

@@ -35,6 +35,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
     interface SmsBroadcastReceiverEntryPoint {
         fun smsTransactionProcessor(): SmsTransactionProcessor
         fun transactionRepository(): com.prarambha.hisabsathi.data.repository.TransactionRepository
+        fun unrecognizedSmsRepository(): com.prarambha.hisabsathi.data.repository.UnrecognizedSmsRepository
     }
 
     companion object {
@@ -136,6 +137,14 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                     }
                 } else {
                     if (BuildConfig.DEBUG) Log.d(TAG, "Transaction not saved: ${result.reason}")
+                    if (result.unparsed) {
+                        // Keep it under Unrecognized Bank Messages so the user can report it
+                        // (how banks without public samples, like RBB, get a parser).
+                        EntryPointAccessors.fromApplication(
+                            context.applicationContext,
+                            SmsBroadcastReceiverEntryPoint::class.java
+                        ).unrecognizedSmsRepository().rememberIfFinancial(sender, body, timestamp)
+                    }
                 }
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) Log.e(TAG, "Error processing SMS", e)

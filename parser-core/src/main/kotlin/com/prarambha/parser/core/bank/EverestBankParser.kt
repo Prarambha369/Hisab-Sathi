@@ -15,9 +15,8 @@ class EverestBankParser : BankParser() {
     override fun canHandle(sender: String): Boolean {
         val upperSender = sender.uppercase()
         return when {
-            // Numeric senders (phone numbers, short codes)
-            sender.matches(Regex("""^\d{7,10}$""")) -> true
-
+            // No bare numeric senders: "any 7-10 digit number" also matched people's phone
+            // numbers and other banks' short codes. Real alerts come from EBL_ALERT.
             // Text-based senders
             upperSender == "EVEREST" ||
                     upperSender.contains("EVERESTBANK") ||

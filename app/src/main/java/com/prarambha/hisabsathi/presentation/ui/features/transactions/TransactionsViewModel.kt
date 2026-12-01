@@ -79,14 +79,14 @@ class TransactionsViewModel @Inject constructor(
     private val _sortOption = MutableStateFlow(SortOption.DATE_NEWEST)
     val sortOption: StateFlow<SortOption> = _sortOption.asStateFlow()
 
-    private val _selectedCurrency = MutableStateFlow("NPR") // Default to NPR
+    private val _selectedCurrency = MutableStateFlow(Constants.DEFAULT_CURRENCY)
     val selectedCurrency: StateFlow<String> = _selectedCurrency.asStateFlow()
 
     val baseCurrency: StateFlow<String> = currencyRepository.baseCurrencyCode
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "NPR"
+            initialValue = Constants.DEFAULT_CURRENCY
         )
 
     // Store custom date range as epoch days to survive process death
@@ -144,8 +144,8 @@ class TransactionsViewModel @Inject constructor(
         transactionCurrenciesFlow.map { txCurrencies ->
             (txCurrencies + accountCurrencies).distinct().sortedWith { a, b ->
                 when {
-                    a == "NPR" -> -1 // NPR first
-                    b == "NPR" -> 1
+                    a == Constants.DEFAULT_CURRENCY -> -1 // base currency first
+                    b == Constants.DEFAULT_CURRENCY -> 1
                     else -> a.compareTo(b) // Alphabetical for others
                 }
             }

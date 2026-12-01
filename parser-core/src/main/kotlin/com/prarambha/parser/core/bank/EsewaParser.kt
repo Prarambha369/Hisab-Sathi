@@ -17,7 +17,8 @@ class EsewaParser : BankParser() {
 
     override fun canHandle(sender: String): Boolean {
         val upperSender = sender.uppercase()
-        return upperSender == "ESEWA_ALERT" ||
+        // "ESEWA_ALERT", "ESEWA-ALERT" and "ESEWAALERT" are the same ID; some phones drop the "_".
+        return upperSender.replace("_", "").replace("-", "") == "ESEWAALERT" ||
                 upperSender == "ESEWA" ||
                 upperSender.contains("ESEWALIMITED") ||
                 upperSender.matches(Regex("""^[A-Z]{2}-ESEWA-[A-Z]$"""))
@@ -95,6 +96,9 @@ class EsewaParser : BankParser() {
                 }
             }
             
+            lowerMessage.contains("fonepayqr") || Regex("""\bRRN\b""").containsMatchIn(message) ->
+                "QR Payment Received"
+
             lowerMessage.contains("qr payment") -> "QR Payment"
             lowerMessage.contains("scan pay") -> "Scan & Pay"
             
@@ -123,6 +127,7 @@ class EsewaParser : BankParser() {
 
     override fun extractReference(message: String): String? {
         val patterns = listOf(
+            Regex("""\bRRN[:\s]*([A-Za-z0-9]+)"""),
             Regex("""Ref(?:erence)?[:\s]*([A-Z0-9]+)""", RegexOption.IGNORE_CASE),
             Regex("""Transaction ID[:\s]*([A-Z0-9]+)""", RegexOption.IGNORE_CASE),
             Regex("""Order ID[:\s]*([A-Z0-9]+)""", RegexOption.IGNORE_CASE),
@@ -162,6 +167,8 @@ class EsewaParser : BankParser() {
             "has been credited",
             "received npr",
             "paid npr",
+            // Merchant QR receipt (sender eSewa_Alert): "Rs. 60.00 received From 98XXXXXX26 for RRN ..."
+            "received from",
             "cashback",
             "wallet load",
             "wallet unload"

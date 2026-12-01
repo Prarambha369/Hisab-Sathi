@@ -34,6 +34,9 @@ import com.prarambha.hisabsathi.data.backup.BackupImporter
 import com.prarambha.hisabsathi.data.backup.ExportResult
 import com.prarambha.hisabsathi.data.backup.ImportResult
 import com.prarambha.hisabsathi.data.backup.ImportStrategy
+import com.prarambha.hisabsathi.data.irdprize.IrdBillPhotoStore
+import com.prarambha.hisabsathi.data.irdprize.IrdProfileStore
+import com.prarambha.hisabsathi.data.repository.IrdBillRepository
 import com.prarambha.hisabsathi.data.repository.MerchantMappingRepository
 import com.prarambha.hisabsathi.domain.repository.RuleRepository
 import android.content.Intent
@@ -81,6 +84,9 @@ class SettingsViewModel @Inject constructor(
     private val subscriptionRepository: SubscriptionRepository,
     private val ruleRepository: RuleRepository,
     private val merchantMappingRepository: MerchantMappingRepository,
+    private val irdBillRepository: IrdBillRepository,
+    private val irdBillPhotoStore: IrdBillPhotoStore,
+    private val irdProfileStore: IrdProfileStore,
     private val backupExporter: BackupExporter,
     private val backupImporter: BackupImporter,
     private val database: HisabSathiDatabase
@@ -763,6 +769,9 @@ class SettingsViewModel @Inject constructor(
                 ruleRepository.deleteAllRules()
                 merchantMappingRepository.deleteAllMappings()
                 unrecognizedSmsRepository.deleteAll()
+                irdBillRepository.deleteAllBills()
+                irdBillPhotoStore.deleteAll()
+                irdProfileStore.clear()
                 
                 // Clear some relevant preferences
                 userPreferencesRepository.setSampleDataSeeded(false)
