@@ -349,19 +349,20 @@ def main():
     sync_sms()
 
     # GIF source: home, scroll, analytics, back
-    sh("screenrecord --size 720x1600 --bit-rate 4000000 --time-limit 16 /sdcard/demo.mp4 >/dev/null 2>&1 &")
-    time.sleep(1.5)
-    sh("input swipe 540 1700 540 900 900"); time.sleep(2)
-    sh("input swipe 540 900 540 1700 900"); time.sleep(1.5)
-    tap(r"^Analytics$"); time.sleep(3)
-    sh("input swipe 540 1700 540 900 900"); time.sleep(2)
-    back_home(); time.sleep(3)
+    back_home()
+    sh("screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 15 /sdcard/demo.mp4 >/dev/null 2>&1 &")
     time.sleep(2)
+    sh("input swipe 540 1950 540 750 350"); time.sleep(2.5)
+    sh("input swipe 540 750 540 1950 350"); time.sleep(1.5)
+    tap(r"^Analytics$", wait=4)
+    tap(r"^Current FY$", wait=4); time.sleep(3)
+    sh("input swipe 540 1950 540 900 350"); time.sleep(3)
+    time.sleep(3)
     adb("pull", "/sdcard/demo.mp4", os.path.join(FINAL, "demo.mp4"), timeout=120)
 
     back_home()
     final("01_home")
-    sh("input swipe 540 1800 540 800 700")
+    sh("input swipe 540 1950 540 750 350")
     final("02_home_recent")
     back_home()
     if tap(r"^View All$"):
@@ -371,7 +372,8 @@ def main():
     if tap(r"^Analytics$"):
         tap(r"^Current FY$", wait=4)
         final("04_analytics")
-        sh("input swipe 540 1800 540 800 700")
+        sh("input swipe 540 1950 540 600 300"); time.sleep(1)
+        sh("input swipe 540 1950 540 1100 300")
         final("05_analytics_categories")
     back_home()
     if tap(r"^More$|More options") and tap(r"^Settings$"):

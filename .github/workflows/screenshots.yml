@@ -65,7 +65,7 @@ jobs:
           test -f out/final/demo.mp4 || exit 0
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
           ffmpeg -y -loglevel error -i out/final/demo.mp4 \
-            -vf "fps=12,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
+            -vf "fps=12,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a" \
             out/final/demo.gif
           ls -la out/final
 
