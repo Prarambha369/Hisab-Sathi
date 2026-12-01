@@ -33,8 +33,10 @@ internal object NepaliSms {
     fun merchantFromRemarks(remarks: String): String? {
         val lower = remarks.lowercase()
         return when {
-            lower.contains("loadesewa") || lower.contains("esewaload") || lower.contains("esewa load") -> "eSewa Load"
-            lower.contains("khalti load") || lower.contains("khaltiload") || lower.contains("loadkhalti") -> "Khalti Load"
+            lower.contains("loadesewa") || lower.contains("esewaload") || lower.contains("esewa load") ||
+                lower.contains("load esewa") -> "eSewa Load"
+            lower.contains("khalti load") || lower.contains("khaltiload") || lower.contains("loadkhalti") ||
+                lower.contains("load khalti") -> "Khalti Load"
             lower.contains("fonepay") && lower.contains("ibft") -> "Fonepay IBFT"
             lower.contains("fonepay") -> "Fonepay"
             else -> remarks.split('/', '~').firstOrNull()?.trim()?.takeIf { part ->

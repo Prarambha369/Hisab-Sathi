@@ -4,7 +4,7 @@
 > `parser-core/src/main/kotlin/com/prarambha/parser/core/bank/` and output **NPR**.
 > This matrix is derived from the parser implementations, not assumptions.
 
-## Supported Institutions (13)
+## Supported Institutions (20)
 
 ### Digital Wallets
 
@@ -28,8 +28,20 @@
 | **Prabhu Bank** | `PrabhuBankParser.kt` | ✅ | ✅ (deposit seen) | ✅ | ✅ | ✅ | Only a deposit sample so far; withdrawals use the matching wording |
 | **Nepal Bank Ltd** | `NepalBankParser.kt` | ✅ | ✅ | ✅ (VISA) | ✅ | ✅ | Format from upstream PennyWise fixtures |
 | **Nepal Investment Mega Bank** | `NimbBankParser.kt` | ✅ | ✅ (Dr/Cr) | — | ✅ | ✅ | One user-reported sample; sender ID unconfirmed (any `*NIMB*`/`*NIBL*`) |
+| **Citizens Bank International** | `CitizensBankParser.kt` | ✅ | ✅ | ✅ (ATM/VISA/remarks) | ✅ | ✅ | "###4041 is debited/credited by NPR … Remarks: … Av Bal:"; balance read |
+| **Machhapuchchhre Bank** | `MachhapuchchhreBankParser.kt` | ✅ | ✅ | ✅ | ✅ | — | "NPR … Withdrawn from / Deposited in your A/C … Remarks: … Available Bal:"; the bank truncates remarks |
+| **Standard Chartered Bank Nepal** | `StandardCharteredNepalParser.kt` | ✅ | ✅ | ✅ (ATM) | ✅ | — | Upstream samples are short and of unknown origin; format unconfirmed |
+| **Nepal SBI Bank** | `NepalSbiBankParser.kt` | ✅ | ✅ | ✅ (named `Ref:`) | ✅ | ✅ (numeric `Ref:`) | No balance in the alert |
+| **Prime Commercial Bank** | `PrimeCommercialBankParser.kt` | ✅ | ✅ | ✅ (`Rmk:`) | ✅ | — | "Good Baln: NPR …" read as balance; no transaction ID in the alert |
 
-Samples for the five newest parsers come from real, already-masked alerts published in open-source Nepali trackers (charitraa/Hisab, yonkorabi1/Personal-Expense-Tracker, upstream PennyWise tests and issue #206). Each needs more samples (ATM, POS, transfers) from real users.
+### Development banks and finance companies
+
+| Institution | Parser | Amount | Debit/Credit | Merchant | Account Last-4 | Reference | Notes |
+|---|---|---|---|---|---|---|---|
+| **Lumbini Bikas Bank** | `LumbiniBikasBankParser.kt` | ✅ | ✅ | ✅ | ✅ | ✅ | "Remarks: <text>;<txn id>" |
+| **Manjushree Finance** | `ManjushreeFinanceParser.kt` | ✅ | ✅ (debit seen) | ✅ (IBFT transfer) | ✅ | ✅ | Only one debit sample |
+
+Samples for NIC Asia, Global IME, Prabhu, Nepal Bank and NIMB come from real, already-masked alerts published in open-source Nepali trackers (charitraa/Hisab, yonkorabi1/Personal-Expense-Tracker, upstream PennyWise tests and issue #206). Citizens, Machhapuchchhre, Standard Chartered Nepal, Nepal SBI, Prime Commercial, Lumbini Bikas and Manjushree Finance were ported from upstream PennyWise; their test messages are the anonymised samples from its parser-core tests (`PortedNepaliBankParsersTest.kt`). Each needs more samples (ATM, POS, transfers) from real users.
 
 `*` handled by the shared base-class patterns in `BankParser.kt`
 (`CompiledPatterns.Account` / `CompiledPatterns.Reference` / `CompiledPatterns.Balance`).
@@ -51,6 +63,13 @@ Samples for the five newest parsers come from real, already-masked alerts publis
 | Prabhu Bank | `PRBU_ALERT` (seen), `PRABHU_BANK`, `*PRABHUBANK*` |
 | Nepal Bank Ltd | `NBL_Alert` (seen) |
 | NIMB | `*NIMB*`, `*NIBL*` (unconfirmed) |
+| Citizens Bank International | `CTZN_ALERT` (seen), `*CITIZENSBANK*` |
+| Machhapuchchhre Bank | `MBL_ALERT` (seen), `*MACHHAPUCHCHHRE*` |
+| Standard Chartered Nepal | `SC_ALERT` (seen) |
+| Nepal SBI Bank | `NSBI_ALERT` (seen) |
+| Prime Commercial Bank | `PCBLNPKA`, `PRIME_ALERT` (seen), `PRIME`, `XX-PRIME-ALERT`, `*PRIMEBANK*`, `*PRIMECOMMERCIAL*` (not `PRIMELIFE` etc.) |
+| Lumbini Bikas Bank | `LBBL_SMART` (seen), `*LUMBINIBIKAS*` |
+| Manjushree Finance | `MFL_ALERT` (seen), `MFL`, `*MANJUSHREE*` |
 
 ### Universal capabilities (base class, all parsers)
 
@@ -75,7 +94,7 @@ val registry = BankParserRegistry.default()
 ```
 
 Parse order in `BankParserFactory` (first match wins):
-`Esewa → Khalti → Nabil → NMB → Everest → Laxmi Sunrise → Siddhartha → Himalayan → NIC Asia → Global IME → Prabhu → Nepal Bank → NIMB`
+`Esewa → Khalti → Nabil → NMB → Everest → Laxmi Sunrise → Siddhartha → Himalayan → NIC Asia → Global IME → Prabhu → Nepal Bank → NIMB → Citizens → Machhapuchchhre → Standard Chartered Nepal → Nepal SBI → Prime Commercial → Lumbini Bikas → Manjushree Finance`
 
 ## Roadmap: every Nepali money institution
 
@@ -104,21 +123,21 @@ Priority: **P1** large customer base, build next · **P2** worth adding · **P3*
 | Nepal Bank Ltd (NBL) | State | ✅ | — | Oldest bank, very large customer base |
 | Rastriya Banijya Bank (RBB) | State | ⬜ | P1 | Largest state bank; no public SMS sample found (Dec 2026) |
 | Kumari Bank | Private | ⬜ | P2 | |
-| Prime Commercial Bank | Private | ⬜ | P2 | Logo already bundled (`ic_brand_prime_commercial_bank`) |
+| Prime Commercial Bank | Private | ✅ | — | Two upstream samples |
 | Sanima Bank | Private | ⬜ | P2 | |
-| Machhapuchchhre Bank | Private | ⬜ | P2 | |
-| Citizens Bank International | Private | ⬜ | P2 | |
+| Machhapuchchhre Bank | Private | ✅ | — | Two upstream samples |
+| Citizens Bank International | Private | ✅ | — | Three upstream samples |
 | Agricultural Development Bank (ADBL) | State | ⬜ | P2 | |
-| Nepal SBI Bank | Joint venture | ⬜ | P2 | |
-| Standard Chartered Bank Nepal | Foreign JV | ⬜ | P2 | Logo already bundled (`ic_brand_standard_chartered`) |
+| Nepal SBI Bank | Joint venture | ✅ | — | Two upstream samples |
+| Standard Chartered Bank Nepal | Foreign JV | ✅ | — | Upstream samples look shortened; needs a full real alert |
 
 ### Development banks (NRB class B, about 17; verify against NRB)
 
-All ⬜, P2 unless noted: Jyoti Bikas Bank, Garima Bikas Bank, Muktinath Bikas Bank (P1 within this class, the largest), Shine Resunga Development Bank, Kamana Sewa Bikas Bank, Lumbini Bikas Bank, Mahalaxmi Bikas Bank, Shangrila Development Bank, Excel Development Bank, Miteri Development Bank, Narayani Development Bank, Karnali Development Bank, Sindhu Bikas Bank, Green Development Bank, Salapa Bikas Bank, Saptakoshi Development Bank, Corporate Development Bank.
+✅ Lumbini Bikas Bank (two upstream samples). All others ⬜, P2 unless noted: Jyoti Bikas Bank, Garima Bikas Bank, Muktinath Bikas Bank (P1 within this class, the largest), Shine Resunga Development Bank, Kamana Sewa Bikas Bank, Mahalaxmi Bikas Bank, Shangrila Development Bank, Excel Development Bank, Miteri Development Bank, Narayani Development Bank, Karnali Development Bank, Sindhu Bikas Bank, Green Development Bank, Salapa Bikas Bank, Saptakoshi Development Bank, Corporate Development Bank.
 
 ### Finance companies (NRB class C, about 17; verify against NRB)
 
-All ⬜, P3: ICFC Finance, Goodwill Finance, Guheshwori Merchant Banking & Finance, Gurkhas Finance, Manjushree Finance, Pokhara Finance, Progressive Finance, Reliance Finance, Samriddhi Finance, Shree Investment & Finance, Central Finance, Best Finance, Janaki Finance, Multipurpose Finance, Nepal Finance, Nepal Share Markets & Finance, Capital Merchant Banking & Finance.
+✅ Manjushree Finance (one upstream sample). All others ⬜, P3: ICFC Finance, Goodwill Finance, Guheshwori Merchant Banking & Finance, Gurkhas Finance, Pokhara Finance, Progressive Finance, Reliance Finance, Samriddhi Finance, Shree Investment & Finance, Central Finance, Best Finance, Janaki Finance, Multipurpose Finance, Nepal Finance, Nepal Share Markets & Finance, Capital Merchant Banking & Finance.
 
 ### Microfinance (NRB class D, about 50)
 
