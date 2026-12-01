@@ -156,6 +156,9 @@ def seed_sms():
 
 
 def demo_status_bar():
+    # Slow CI emulators often show "Pixel Launcher isn't responding"; hide such dialogs.
+    sh("settings put global hide_error_dialogs 1")
+    sh("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
     sh("settings put global sysui_demo_allowed 1")
     for c in ["enter", "clock -e hhmm 1015", "battery -e level 100 -e plugged false",
               "network -e wifi show -e level 4", "network -e mobile show -e level 4 -e datatype none",
@@ -175,9 +178,6 @@ def onboarding():
             log("reached home")
             return True
         root, _ = dump()
-        if find(r"isn't responding", root) is not None:
-            tap(r"^Wait$")
-            continue
         # Name step
         field = find(r"What should we call you", root)
         if field is not None:
