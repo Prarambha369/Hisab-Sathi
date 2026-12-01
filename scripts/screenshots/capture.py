@@ -138,7 +138,7 @@ def seed_sms():
     with open(os.path.join(DEBUG, "seed_sms.log"), "w") as f:
         f.write(out)
     log("seed output (head): " + out[:1500].replace("\n", " / "))
-    count = sh("content query --uri content://sms/inbox --projection address | grep -c Row")
+    count = sh("content query --uri content://sms/inbox --projection address:date | head -3; content query --uri content://sms/inbox --projection address | grep -c Row")
     log(f"SMS in inbox: {count}")
 
 
@@ -153,6 +153,7 @@ def demo_status_bar():
 
 
 def onboarding():
+    state = {}
     for _ in range(25):
         txt = screen_text()
         name = debug_step("onboarding")
@@ -171,13 +172,16 @@ def onboarding():
             tap(r"^Finish Setup$")
             continue
         # Manual account fallback (only if the scan found nothing)
-        if find(r"Add Your Main Account", root) is not None:
+        if find(r"Add Your Main Account", root) is not None and not state.get("manual"):
+            state["manual"] = True
+            with open(os.path.join(DEBUG, "logcat_scan.txt"), "w") as f:
+                f.write(adb("logcat", "-d", "-v", "time", timeout=60))
             for label, value in [(r"^Bank Name", "Nabil"), (r"^Balance$", "64210"), (r"Last 4 Digits", "0001")]:
                 n = find(label, root)
                 if n is not None:
                     tap_node(n)
                     sh(f"input text {value}")
-            sh("input keyevent 111")
+            sh("input keyevent 4")  # back hides the keyboard
             time.sleep(1)
             tap(r"^Continue$")
             continue
@@ -266,6 +270,8 @@ def main():
         sh("input swipe 540 1800 540 700 600")
         time.sleep(2)
         debug_step("analytics_scrolled")
+    with open(os.path.join(DEBUG, "logcat_end.txt"), "w") as f:
+        f.write(adb("logcat", "-d", "-v", "time", timeout=60))
     log("done")
 
 
