@@ -29,7 +29,8 @@ step_no = 0
 
 
 def adb(*args, check=False, capture=True, timeout=120):
-    r = subprocess.run(["adb", *args], capture_output=capture, text=True, timeout=timeout)
+    r = subprocess.run(["adb", *args], capture_output=capture, text=True, timeout=timeout,
+                       encoding="utf-8", errors="replace")
     if check and r.returncode != 0:
         raise RuntimeError(f"adb {' '.join(args)} failed: {r.stderr}")
     return (r.stdout or "").strip()
@@ -153,6 +154,14 @@ def seed_sms():
     # and drops rows it did not write, so switch it off before seeding.
     log("disable messaging: " + sh("pm disable-user --user 0 com.google.android.apps.messaging 2>&1; am force-stop com.google.android.apps.messaging"))
     sh(f"sqlite3 {db} \"delete from sms where address like '%5550100'\"")
+    # Give every sender a real conversation thread: the provider purges SMS rows whose
+    # thread_id points nowhere.
+    threads = {}
+    for sender in sorted({m[0] for m in DEMO_SMS}):
+        out = sh(f"content query --uri 'content://mms-sms/threadID?recipient={sender}' 2>&1")
+        m = re.search(r"_id=(\d+)", out)
+        threads[sender] = m.group(1) if m else "NULL"
+    log(f"threads: {threads}")
     now = datetime.now()
     rows = []
     for sender, days_ago, hour, body in DEMO_SMS:
@@ -160,8 +169,8 @@ def seed_sms():
         text = body.format(date=when.strftime("%d/%m/%Y"), dt=when.strftime("%d/%m/%Y %H:%M:%S"))
         ms = int(when.timestamp() * 1000)
         q = lambda v: "'" + v.replace("'", "''") + "'"
-        rows.append("INSERT INTO sms (address, date, date_sent, read, seen, status, type, sub_id, body) "
-                    f"VALUES ({q(sender)}, {ms}, {ms}, 1, 1, -1, 1, {sub_id}, {q(text)});")
+        rows.append("INSERT INTO sms (thread_id, address, date, date_sent, read, seen, status, type, sub_id, body) "
+                    f"VALUES ({threads[sender]}, {q(sender)}, {ms}, {ms}, 1, 1, -1, 1, {sub_id}, {q(text)});")
     local = os.path.join(DEBUG, "seed_sms.sql")
     with open(local, "w") as f:
         f.write("BEGIN;\n" + "\n".join(rows) + "\nCOMMIT;\n")
@@ -209,7 +218,7 @@ def onboarding():
             continue
         if find(r"Ready to Sync", root) is not None and not state.get("counted"):
             state["counted"] = True
-            log("provider rows before scan: " + sh("content query --uri content://sms/inbox --projection address | grep -c Row"))
+            log("provider rows before scan: " + sh("content query --uri content://sms/inbox --projection address:thread_id | head -30 | tr '\\n' ' '"))
         # Manual account fallback (only if the scan found nothing)
         if find(r"Add Your Main Account", root) is not None and not state.get("manual"):
             state["manual"] = True
