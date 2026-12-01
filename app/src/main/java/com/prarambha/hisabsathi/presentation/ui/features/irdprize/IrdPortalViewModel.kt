@@ -11,10 +11,11 @@ import com.prarambha.hisabsathi.data.irdprize.IrdBillPhotoStore
 import com.prarambha.hisabsathi.data.irdprize.IrdProfile
 import com.prarambha.hisabsathi.data.irdprize.IrdProfileStore
 import com.prarambha.hisabsathi.data.repository.IrdBillRepository
+import com.prarambha.hisabsathi.domain.irdprize.FillStatus
 import com.prarambha.hisabsathi.domain.irdprize.IrdPortal
 import com.prarambha.hisabsathi.domain.irdprize.IrdPrizeRules
 import com.prarambha.hisabsathi.domain.irdprize.NepaliDate
-import com.prarambha.hisabsathi.domain.irdprize.PortalEnrollment
+import com.prarambha.hisabsathi.domain.irdprize.PortalForm
 import com.prarambha.hisabsathi.presentation.navigation.IrdPrizePortal
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -24,8 +25,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.json.JSONObject
-import org.json.JSONTokener
 
 data class IrdPortalUiState(
     val bill: IrdBillEntity? = null,
@@ -34,7 +33,9 @@ data class IrdPortalUiState(
     /** Coupon read back from the portal after the user submitted. */
     val enrolledCoupon: String? = null,
     /** True when the portal saved a different date than the bill's. */
-    val dateDiffers: Boolean = false
+    val dateDiffers: Boolean = false,
+    /** What the page reported after filling the form; null until the form has been filled. */
+    val fillStatus: FillStatus? = null
 ) {
     val adDate: String? get() = bill?.purchaseDate?.toLocalDate()?.let(IrdPrizeRules::formatAd)
     val bsDate: String? get() = bill?.purchaseDate?.toLocalDate()?.let { NepaliDate.toBs(it)?.toString() }
@@ -67,6 +68,26 @@ class IrdPortalViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    val portalForm: PortalForm get() = if (_state.value.claimMode) PortalForm.CLAIM else PortalForm.ENROLL
+
+    /**
+     * Script that fills the portal's form for this bill, or null when there's nothing to fill
+     * (no bill, or the bill is already enrolled).
+     */
+    fun fillScript(force: Boolean = false): String? {
+        val s = _state.value
+        if (s.bill == null || (!s.claimMode && s.enrolledCoupon != null)) return null
+        val fields = fillFields()
+        if (fields.values.all { it.isBlank() }) return null
+        return IrdPortal.fillScript(portalForm, fields, if (s.claimMode) null else s.adDate, force)
+    }
+
+    /** Receives the result of [IrdPortal.FILL_STATUS_SCRIPT] or of a fill script. */
+    fun onFillStatus(jsResult: String?) {
+        val status = FillStatus.parse(jsResult) ?: return
+        if (status != _state.value.fillStatus) _state.update { it.copy(fillStatus = status) }
     }
 
     /** The portal's form fields to pre-fill, by their `name`. Empty when there's no bill. */
@@ -109,7 +130,7 @@ class IrdPortalViewModel @Inject constructor(
     fun onPortalHistory(jsResult: String?) {
         if (!waitingForEnrollment) return
         val bill = _state.value.bill ?: return
-        val enrollments = parseEnrollments(jsResult)
+        val enrollments = IrdPortal.parseHistory(jsResult)
         val match = IrdPortal.findEnrollment(enrollments, bill.sellerPan.orEmpty(), bill.billNumber.orEmpty()) ?: return
         viewModelScope.launch {
             val submittedDate = runCatching { LocalDate.parse(match.billDate) }.getOrNull()
@@ -131,28 +152,6 @@ class IrdPortalViewModel @Inject constructor(
                 )
             }
             _message.value = "Coupon ${match.couponNumber} saved. Keep the original bill."
-        }
-    }
-
-    private fun parseEnrollments(jsResult: String?): List<PortalEnrollment> {
-        if (jsResult.isNullOrBlank() || jsResult == "null") return emptyList()
-        return try {
-            // evaluateJavascript returns a JSON value; the history is a JSON string inside it.
-            val raw = JSONTokener(jsResult).nextValue() as? String ?: return emptyList()
-            val array = JSONObject(raw).optJSONArray("enrollments") ?: return emptyList()
-            (0 until array.length()).mapNotNull { i ->
-                val o = array.optJSONObject(i) ?: return@mapNotNull null
-                PortalEnrollment(
-                    couponNumber = o.optString("couponNumber"),
-                    fiscalYearCode = o.optString("fiscalYearCode"),
-                    sellerPan = o.optString("sellerPan"),
-                    billNumber = o.optString("billNo"),
-                    billDate = o.optString("billDate"),
-                    amount = o.opt("paymentAmount")?.toString().orEmpty()
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
         }
     }
 
