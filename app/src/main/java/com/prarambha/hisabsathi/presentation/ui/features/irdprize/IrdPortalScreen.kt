@@ -2,6 +2,7 @@ package com.prarambha.hisabsathi.presentation.ui.features.irdprize
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -79,9 +80,9 @@ fun IrdPortalScreen(
         }
     }
 
-    fun fillForm() {
-        val fields = viewModel.fillFields()
-        if (fields.isNotEmpty()) webView?.evaluateJavascript(IrdPortal.fillScript(fields), null)
+    fun fillForm(force: Boolean) {
+        val script = viewModel.fillScript(force) ?: return
+        webView?.evaluateJavascript(script) { viewModel.onFillStatus(it) }
     }
 
     fun openInBrowser() {
@@ -92,12 +93,28 @@ fun IrdPortalScreen(
         }
     }
 
+    // The bill loads from the database while the page loads; fill as soon as both are there.
+    // The script is idempotent, and onPageFinished injects it again after a reload.
+    LaunchedEffect(webView, state.bill?.id) {
+        if (webView != null && state.bill != null) fillForm(force = false)
+    }
+
+    // Once enrolled, stop filling so a re-opened form can't be submitted twice.
+    LaunchedEffect(webView, state.enrolledCoupon) {
+        if (!state.claimMode && state.enrolledCoupon != null) webView?.evaluateJavascript(IrdPortal.STOP_FILL_SCRIPT, null)
+    }
+
+    // The claim form is filled whenever the user opens it, so keep reading what was filled.
     // After the user submits, the portal stores the enrollment (with its coupon) locally.
-    LaunchedEffect(webView, state.bill?.id, state.enrolledCoupon) {
+    LaunchedEffect(webView, state.bill?.id) {
         val view = webView ?: return@LaunchedEffect
-        while (viewModel.waitingForEnrollment) {
+        if (state.bill == null) return@LaunchedEffect
+        while (true) {
             delay(2_500)
-            view.evaluateJavascript(IrdPortal.readHistoryScript) { viewModel.onPortalHistory(it) }
+            view.evaluateJavascript(IrdPortal.FILL_STATUS_SCRIPT) { viewModel.onFillStatus(it) }
+            if (viewModel.waitingForEnrollment) {
+                view.evaluateJavascript(IrdPortal.readHistoryScript) { viewModel.onPortalHistory(it) }
+            }
         }
     }
 
@@ -158,6 +175,12 @@ fun IrdPortalScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
+                        state.claimMode && state.fillStatus == null -> Text(
+                            "In the portal, open the Winner list, find coupon ${state.bill?.couponNumber.orEmpty()} " +
+                                "and tap Claim. Hisab Sathi fills the claim form as soon as it opens.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         state.claimMode -> Text(
                             "Your coupon, PAN, amount and details are filled in. Choose the bill photo " +
                                 "in the form (Hisab Sathi offers the saved one), add your bank details, " +
@@ -165,11 +188,24 @@ fun IrdPortalScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                         else -> {
+                            val dateLabel = "${state.bsDate ?: "?"} BS (${state.adDate} AD)"
                             Text(
-                                "Bill date: ${state.bsDate ?: "?"} BS (${state.adDate} AD). Set it in the " +
-                                    "portal's date picker if it isn't today.",
+                                when {
+                                    state.fillStatus?.dateSet == true ->
+                                        "Bill date set to $dateLabel. Check it matches the bill."
+                                    state.fillStatus?.dateManual == true ->
+                                        "Set the bill date yourself: $dateLabel. The portal's date " +
+                                            "picker shows today until you change it."
+                                    else -> "Bill date: $dateLabel. Set it in the portal's date picker " +
+                                        "if it doesn't show this date."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (state.fillStatus?.dateManual == true) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                }
                             )
                             Text(
                                 "Check every field, complete the check, then tap Submit. The coupon is " +
@@ -180,7 +216,7 @@ fun IrdPortalScreen(
                     }
                     if (state.bill != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            TextButton(onClick = ::fillForm) { Text("Fill again") }
+                            TextButton(onClick = { fillForm(force = true) }) { Text("Fill again") }
                             TextButton(onClick = {
                                 val b = state.bill ?: return@TextButton
                                 clipboard.setText(
@@ -223,10 +259,15 @@ fun IrdPortalScreen(
                                 return true
                             }
 
+                            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                viewModel.onPageStarted()
+                            }
+
                             override fun onPageFinished(view: WebView, url: String?) {
                                 if (Uri.parse(url ?: "").host == IrdPrizeRules.PORTAL_HOST) {
-                                    val fields = viewModel.fillFields()
-                                    if (fields.isNotEmpty()) view.evaluateJavascript(IrdPortal.fillScript(fields), null)
+                                    viewModel.fillScript()?.let { script ->
+                                        view.evaluateJavascript(script) { viewModel.onFillStatus(it) }
+                                    }
                                 }
                             }
                         }
