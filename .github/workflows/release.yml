@@ -39,7 +39,9 @@ jobs:
   release:
     name: Create Release
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    # Preview tags (e.g. v2.1.61-preview) are published by hand with the APKs that
+    # build-apk.yml built from main, so this workflow leaves them alone.
+    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && !contains(github.ref_name, '-preview')
     
     permissions:
       contents: write
