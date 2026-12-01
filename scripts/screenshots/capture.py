@@ -117,6 +117,9 @@ def screen_text():
 
 def seed_sms():
     """Write the demo SMS into the emulator inbox through an on-device shell script."""
+    # The SMS provider silently ignores writes from apps that may not write SMS.
+    for target in ["com.android.shell", "--uid 0 com.android.shell", "--uid 2000 com.android.shell"]:
+        log(f"appops {target}: " + sh(f"appops set {target} WRITE_SMS allow 2>&1"))
     now = datetime.now()
     lines = ["set -x"]
     for sender, days_ago, hour, body in DEMO_SMS:
