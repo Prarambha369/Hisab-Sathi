@@ -123,6 +123,8 @@ def seed_sms():
         when = (now - timedelta(days=days_ago)).replace(hour=hour, minute=(days_ago * 7) % 60, second=12)
         text = body.format(date=when.strftime("%d/%m/%Y"), dt=when.strftime("%d/%m/%Y %H:%M:%S"))
         ms = int(when.timestamp() * 1000)
+        # `content` splits bindings on unescaped colons, so escape them in the value.
+        text = text.replace("\\", "\\\\").replace(":", "\\:")
         lines.append(
             "content insert --uri content://sms/inbox"
             f" --bind {shlex.quote('address:s:' + sender)}"
@@ -167,6 +169,17 @@ def onboarding():
             sh("input keyevent 111")  # escape, hide keyboard
             time.sleep(1)
             tap(r"^Finish Setup$")
+            continue
+        # Manual account fallback (only if the scan found nothing)
+        if find(r"Add Your Main Account", root) is not None:
+            for label, value in [(r"^Bank Name", "Nabil"), (r"^Balance$", "64210"), (r"Last 4 Digits", "0001")]:
+                n = find(label, root)
+                if n is not None:
+                    tap_node(n)
+                    sh(f"input text {value}")
+            sh("input keyevent 111")
+            time.sleep(1)
+            tap(r"^Continue$")
             continue
         # Account selection after the scan: pick the first account as Main
         if re.search(r"Verify Accounts", txt) and find(r"^Continue$", root) is not None and "Main" not in txt:
