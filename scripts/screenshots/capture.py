@@ -116,33 +116,33 @@ def screen_text():
 
 
 def seed_sms():
-    """Write the demo SMS into the emulator inbox through an on-device shell script."""
-    # The SMS provider silently ignores writes from apps that may not write SMS.
-    for target in ["com.android.shell", "--uid 0 com.android.shell", "--uid 2000 com.android.shell"]:
-        log(f"appops {target}: " + sh(f"appops set {target} WRITE_SMS allow 2>&1"))
+    """Write the demo SMS straight into the emulator's telephony database (needs root).
+
+    The SMS content provider silently drops inserts from anything but the default SMS
+    app, so `content insert` cannot be used.
+    """
     now = datetime.now()
-    lines = ["set -x"]
+    rows = []
     for sender, days_ago, hour, body in DEMO_SMS:
         when = (now - timedelta(days=days_ago)).replace(hour=hour, minute=(days_ago * 7) % 60, second=12)
         text = body.format(date=when.strftime("%d/%m/%Y"), dt=when.strftime("%d/%m/%Y %H:%M:%S"))
         ms = int(when.timestamp() * 1000)
-        # `content` splits bindings on unescaped colons, so escape them in the value.
-        text = text.replace("\\", "\\\\").replace(":", "\\:")
-        lines.append(
-            "content insert --uri content://sms/inbox"
-            f" --bind {shlex.quote('address:s:' + sender)}"
-            f" --bind {shlex.quote('body:s:' + text)}"
-            f" --bind date:l:{ms} --bind read:i:1")
-    local = os.path.join(DEBUG, "seed_sms.sh")
+        q = lambda v: "'" + v.replace("'", "''") + "'"
+        rows.append("INSERT INTO sms (address, date, date_sent, read, seen, status, type, body) "
+                    f"VALUES ({q(sender)}, {ms}, {ms}, 1, 1, -1, 1, {q(text)});")
+    local = os.path.join(DEBUG, "seed_sms.sql")
     with open(local, "w") as f:
-        f.write("\n".join(lines) + "\n")
-    adb("push", local, "/data/local/tmp/seed_sms.sh")
-    out = sh("sh /data/local/tmp/seed_sms.sh 2>&1")
-    with open(os.path.join(DEBUG, "seed_sms.log"), "w") as f:
-        f.write(out)
-    log("seed output (head): " + out[:1500].replace("\n", " / "))
-    count = sh("content query --uri content://sms/inbox --projection address:date | head -3; content query --uri content://sms/inbox --projection address | grep -c Row")
-    log(f"SMS in inbox: {count}")
+        f.write("BEGIN;\n" + "\n".join(rows) + "\nCOMMIT;\n")
+    db = sh("ls /data/user_de/0/com.android.providers.telephony/databases/mmssms.db "
+            "/data/data/com.android.providers.telephony/databases/mmssms.db 2>/dev/null | head -1")
+    log(f"sqlite3: {sh('which sqlite3')}  db: {db}")
+    adb("push", local, "/data/local/tmp/seed_sms.sql")
+    log("seed: " + sh(f"sqlite3 {db} < /data/local/tmp/seed_sms.sql 2>&1; sqlite3 {db} 'select count(*) from sms' 2>&1"))
+    # Restart the telephony process so the provider sees the rows with fresh caches.
+    sh("am force-stop com.android.providers.telephony; pkill -f com.android.phone")
+    time.sleep(5)
+    count = sh("content query --uri content://sms/inbox --projection address | grep -c Row")
+    log(f"SMS in inbox via provider: {count}")
 
 
 def demo_status_bar():
