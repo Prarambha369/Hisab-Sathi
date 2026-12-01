@@ -84,6 +84,11 @@ class IrdPortalViewModel @Inject constructor(
         return IrdPortal.fillScript(portalForm, fields, if (s.claimMode) null else s.adDate, force)
     }
 
+    /** A new portal page is loading: what the previous page reported no longer applies. */
+    fun onPageStarted() {
+        if (_state.value.fillStatus != null) _state.update { it.copy(fillStatus = null) }
+    }
+
     /** Receives the result of [IrdPortal.FILL_STATUS_SCRIPT] or of a fill script. */
     fun onFillStatus(jsResult: String?) {
         val status = FillStatus.parse(jsResult) ?: return

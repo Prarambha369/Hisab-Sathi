@@ -2,6 +2,7 @@ package com.prarambha.hisabsathi.presentation.ui.features.irdprize
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -256,6 +257,10 @@ fun IrdPortalScreen(
                                     viewModel.showMessage("No app can open that link")
                                 }
                                 return true
+                            }
+
+                            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                viewModel.onPageStarted()
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
