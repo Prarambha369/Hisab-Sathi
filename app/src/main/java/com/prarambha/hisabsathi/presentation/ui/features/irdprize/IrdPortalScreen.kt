@@ -195,7 +195,8 @@ fun IrdPortalScreen(
                                     state.fillStatus?.dateManual == true ->
                                         "Set the bill date yourself: $dateLabel. The portal's date " +
                                             "picker shows today until you change it."
-                                    else -> "Bill date: $dateLabel."
+                                    else -> "Bill date: $dateLabel. Set it in the portal's date picker " +
+                                        "if it doesn't show this date."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,

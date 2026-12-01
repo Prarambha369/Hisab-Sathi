@@ -86,8 +86,10 @@ object IrdPortal {
      * the claim form only after the user taps Claim on their coupon in the Winner list. Both
      * forms share some field names (`seller_pan_no`, `name`, `address`), so the script waits for
      * a field unique to [form] before filling anything, and keeps watching the page so the claim
-     * form is filled as soon as it opens. Each form is filled once per set of values, so the user's
-     * corrections are not overwritten; [force] fills again anyway ("Fill again").
+     * form is filled as soon as it opens (React mounts a new form each time a tab is opened).
+     * Only empty fields are filled, and the date only while the picker still shows its default
+     * (today), so the user's corrections and the values the portal sets itself (the claim form's
+     * coupon and fiscal year) are kept. [force] overwrites everything ("Fill again").
      *
      * The bill date has no text field: the portal uses its own BS/AD calendar whose value lives in
      * React state. The script calls that picker's own `onChange` with the AD date, exactly what
@@ -111,7 +113,7 @@ object IrdPortal {
         return """
             (function(){
               var w=window;
-              w.__hisabFill={id:$id,form:${jsString(form.keyField)},date:${date?.let(::jsString) ?: "null"},fields:[$entries]};
+              w.__hisabFill={id:$id,force:$force,form:${jsString(form.keyField)},date:${date?.let(::jsString) ?: "null"},fields:[$entries]};
               function setVal(el,v){
                 var proto=el.tagName==='SELECT'?HTMLSelectElement.prototype:
                   (el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype);
@@ -137,15 +139,24 @@ object IrdPortal {
                 var root=key.closest('form')||document.body;
                 if(root.__hisabFilled===c.id)return w.__hisabFillStatus;
                 root.__hisabFilled=c.id;
+                var force=c.force;
+                c.force=false;
                 var n=0;
                 c.fields.forEach(function(f){
                   var el=root.querySelector('[name="'+f[0]+'"]');
-                  if(el&&el.type!=='hidden'&&el.type!=='file'){setVal(el,f[1]);n++;}
+                  if(!el||el.type==='hidden'||el.type==='file')return;
+                  if(force||!el.value)setVal(el,f[1]);
+                  if(el.value)n++;
                 });
                 var d='none';
                 if(c.date){
                   var p=datePicker(root);
-                  if(p&&(!p.max||c.date<=p.max)){p.onChange(c.date);d='set';}else{d='manual';}
+                  if(!p||(p.max&&c.date>p.max)){d='manual';}
+                  else{
+                    if(p.value!==c.date&&(force||!p.max||p.value===p.max))p.onChange(c.date);
+                    // props are a snapshot: after onChange p.value is still the old value.
+                    d=(p.value===c.date||force||!p.max||p.value===p.max)?'set':'manual';
+                  }
                 }
                 w.__hisabFillStatus='filled:'+n+':date-'+d;
                 return w.__hisabFillStatus;

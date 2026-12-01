@@ -59,6 +59,17 @@ class IrdPortalTest {
     }
 
     @Test
+    fun `automatic fills keep what is already typed, Fill again overwrites`() {
+        val fields = mapOf("bill_number" to "INV-1")
+        assertTrue(IrdPortal.fillScript(PortalForm.ENROLL, fields).contains("force:false"))
+        assertTrue(IrdPortal.fillScript(PortalForm.ENROLL, fields, force = true).contains("force:true"))
+        val js = IrdPortal.fillScript(PortalForm.ENROLL, fields, "2026-08-01")
+        assertTrue(js.contains("if(force||!el.value)setVal(el,f[1]);"))
+        // The date is only changed while the picker still shows its default (today = max).
+        assertTrue(js.contains("p.value===p.max"))
+    }
+
+    @Test
     fun `fill script is valid in a raw string`() {
         val js = IrdPortal.fillScript(PortalForm.ENROLL, mapOf("bill_number" to "INV-1"), "2026-08-01")
         assertTrue(js.contains("indexOf('__reactFiber$')"))
