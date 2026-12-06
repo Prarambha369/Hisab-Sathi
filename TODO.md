@@ -15,7 +15,7 @@ Full list with priorities: `docs/BANK_SUPPORT.md` → "Roadmap: every Nepali mon
 - [ ] P2 wallets: Prabhu Pay, Namaste Pay, CellPay
 - [x] `EverestBankParser.canHandle()` no longer accepts bare numeric senders
 - [ ] Credit card transaction handling (base parser already reads card type / due date / min-due / available limit — wire real Nepali card SMS formats)
-- [ ] Add chart for existing bank support and templates
+- [x] Add chart for existing bank support and templates: `docs/BANK_SUPPORT.md` → Support chart, README, and Settings → SMS → Supported banks & wallets, all from `BankSupport.kt` (checked by `BankSupportTest`)
 
 ## Parsing & Data Integrity
 - [x] Fix transaction hash collision issue: the ID now includes reference, account, balance, merchant and a hash of the full SMS (`ParsedTransaction.generateTransactionId`, legacy hash kept for old rows)

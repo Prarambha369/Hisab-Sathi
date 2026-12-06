@@ -4,6 +4,45 @@
 > `parser-core/src/main/kotlin/com/prarambha/parser/core/bank/` and output **NPR**.
 > This matrix is derived from the parser implementations, not assumptions.
 
+## Support chart
+
+Status of every institution, with the alert shapes (templates) each parser reads. `<amt>`, `<acct>` and so on are placeholders, and `a|b` means either word. The same list is in the app under **Settings → SMS → Supported banks & wallets**, and comes from `parser-core/.../bank/BankSupport.kt`. `BankSupportTest` fails if a parser or an entry is missing from this chart.
+
+| Status | Meaning |
+|---|---|
+| ✅ Verified | Built and tested on real, masked alerts |
+| 🟡 Partial | Real alerts, but only some transaction types, or the sender ID or sample source is unconfirmed |
+| ⚪ Generic | Reads common alert wording; no real alert on file yet |
+| ⏳ Needs sample | Not supported yet: waiting for a real SMS |
+
+<!-- support-chart:start -->
+| Institution | Type | Status | Sender | Template(s) |
+|---|---|---|---|---|
+| eSewa | Wallet | ⚪ Generic | `ESEWA_ALERT` | `Payment Successful! You have paid NPR <amt> to <merchant>. Transaction ID: <id>`; most payments come as app notifications |
+| Khalti | Wallet | ⚪ Generic | `KHALTI_ALERT` | `Payment Successful! You have paid NPR <amt> to <merchant>. Transaction ID: <id>`; covers IME Pay |
+| Nabil Bank | Commercial | ⚪ Generic | `NABIL_ALERT` | `your A/C XXXX<last4> has been debited\|credited by NPR <amt> on <date>. Available Bal: NPR <bal>` |
+| NMB Bank | Commercial | 🟡 Partial | `NMB_ALERT` | `A/C <acct> withdrawn NPR <amt> on <date>` · `Fund transfer of NPR <amt> to A/C <acct> was successful` |
+| Everest Bank | Commercial | ✅ Verified | `EBL_ALERT` | `Your A/c ###<n> is debited\|credited by NPR <amt> For: <remarks>. Never Share Password/OTP With Anyone` |
+| Laxmi Sunrise Bank | Commercial | 🟡 Partial | `LAXMI_ALERT` | `Your #<acct> has been debited\|credited by NPR <amt> on <dd/mm/yy>. Remarks:<remarks> -Laxmi Sunrise` |
+| Siddhartha Bank | Commercial | 🟡 Partial | `SBL_ALERT` | `AC ###XXXX<last4>, NPR <amt> withdrawn\|deposited on <date> <time> for <remarks>` |
+| Himalayan Bank | Commercial | ⚪ Generic | `HBL_ALERT` | `your A/C XXXX<last4> has been debited\|credited by NPR <amt> on <date>` |
+| NIC Asia Bank | Commercial | ✅ Verified | `NICA_ALERT` | `Your <acct> has been Debited\|Credited by NPR <amt> on <date> <time>, Remarks: <remarks>` · QR: `Rs. <amt> received from <mobile> for RRN:<rrn>` |
+| Global IME Bank | Commercial | ✅ Verified | `GBIME_ALERT` | `Your account ##<n> is credited\|debited by NPR <amt> on <date> <time> by:<remarks>` · `Payment successful to <merchant> with amount <amt> … Txn ID : <id>` |
+| Prabhu Bank | Commercial | 🟡 Partial | `PRBU_ALERT` | `NPR <amt> has been deposited in your A/C <acct> on <date> <time>. Rmk: <remarks>` (deposit only seen) |
+| Nepal Bank | Commercial | ✅ Verified | `NBL_Alert` | `Dear <name>,##<n> credited\|debited NPR <amt> <date> <time>,<ref>` |
+| Nepal Investment Mega Bank | Commercial | 🟡 Partial | `*NIMB*` (unconfirmed) | `AC#<acct> Dr\|Cr by NPR <amt> on <ddMonyy> <time> - <remarks>` |
+| Citizens Bank International | Commercial | ✅ Verified | `CTZN_ALERT` | `###<n> is debited\|credited by NPR <amt> on <date>, Remarks: <remarks> Av Bal: <bal>` |
+| Machhapuchchhre Bank | Commercial | ✅ Verified | `MBL_ALERT` | `NPR <amt> Withdrawn from\|Deposited in your A/C ###<n> on <date> Remarks: <remarks> Available Bal: <bal>` |
+| Standard Chartered Bank Nepal | Commercial | 🟡 Partial | `SC_ALERT` | `NPR <amt> has been debited from\|deposited into your account <n>.` (samples look shortened) |
+| Nepal SBI Bank | Commercial | ✅ Verified | `NSBI_ALERT` | `Your A/c XX<n> Debited\|Credited by NPR <amt> on <date> <time>,Ref: <ref>. -NSBI` |
+| Prime Commercial Bank | Commercial | ✅ Verified | `PRIME_ALERT` | `NPR <amt> is withdrawn from\|deposited in A/C XXX#<n> on <date> <time>. Rmk: <remarks>. Good Baln: NPR <bal>` |
+| Rastriya Banijya Bank | Commercial | ⏳ Needs sample | `RBB_ALERT`? | none yet; kept under Unrecognized Bank Messages so users can report one |
+| Lumbini Bikas Bank | Development | ✅ Verified | `LBBL_SMART` | `NPR <amt> has been withdrawn from\|deposited in your A/C <acct> on <date> <time>. Remarks: <remarks>;<txn id>` |
+| Manjushree Finance | Finance | 🟡 Partial | `MFL_ALERT` | `Your A/C ##<acct>, has been debited by NPR <amt> on <date> <time>,Remarks:<remarks>` (debit only seen) |
+<!-- support-chart:end -->
+
+Totals: 20 supported (9 verified, 7 partial, 4 generic), 1 waiting on a sample. Credit-card alerts aren't wired yet for any bank (see `TODO.md`).
+
 ## Supported Institutions (20)
 
 ### Digital Wallets
