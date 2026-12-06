@@ -84,7 +84,7 @@ Hisab Sathi is a comprehensive financial tracking manager designed for Nepal. It
 
 ## Supported Nepali Banks & Wallets
 
-Supporting **20 Nepali financial institutions** with **NPR currency**. Status per institution (✅ verified on real alerts · 🟡 partial · ⚪ generic wording, needs a real alert · ⏳ needs a sample):
+Supporting **21 Nepali financial institutions** with **NPR currency**. Status per institution (✅ verified on real alerts · 🟡 partial · ⚪ generic wording, needs a real alert · ⏳ needs a sample):
 
 | Wallets | Commercial banks | Development banks & finance |
 |---|---|---|
@@ -93,7 +93,7 @@ Supporting **20 Nepali financial institutions** with **NPR currency**. Status pe
 | | ✅ NIC Asia · ✅ Global IME · 🟡 Prabhu · ✅ Nepal Bank | |
 | | 🟡 Nepal Investment Mega Bank · ✅ Citizens · ✅ Machhapuchchhre | |
 | | 🟡 Standard Chartered Nepal · ✅ Nepal SBI · ✅ Prime Commercial | |
-| | ⏳ Rastriya Banijya Bank | |
+| ⏳ Prabhu Pay · Namaste Pay · CellPay | 🟡 Kumari Bank · ⏳ Sanima · ⏳ ADBL · ⏳ Rastriya Banijya | ⏳ Muktinath Bikas |
 
 Templates, sender IDs and what each status means: [docs/BANK_SUPPORT.md → Support chart](docs/BANK_SUPPORT.md#support-chart). The same list is in the app under **Settings → SMS → Supported banks & wallets**.
 

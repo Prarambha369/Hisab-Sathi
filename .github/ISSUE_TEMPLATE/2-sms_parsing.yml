@@ -35,6 +35,13 @@ body:
         - Lumbini Bikas Bank
         - Manjushree Finance
         - Rastriya Banijya Bank
+        - Kumari Bank
+        - Sanima Bank
+        - Agricultural Development Bank
+        - Muktinath Bikas Bank
+        - Prabhu Pay
+        - Namaste Pay
+        - CellPay
         - Another bank or wallet (write it below)
     validations:
       required: true
