@@ -106,6 +106,16 @@ object ByokProtocol {
         }?.takeIf { it.isNotEmpty() }
     }
 
+    /** 7+ digits in a row (optionally split by single spaces, as card numbers are). Dates use dashes. */
+    private val LONG_NUMBER = Regex("""\d(?: ?\d){6,}""")
+
+    /**
+     * Masks phone, account and card numbers that can appear in merchant or payee names (for
+     * example "9841234567 Load eSewa") before text leaves the phone. Amounts like 1,23,456.00 and
+     * dates keep their separators and stay readable.
+     */
+    fun redact(text: String): String = LONG_NUMBER.replace(text, "•••")
+
     /** A short, key-free message from a provider's JSON error body. */
     fun errorMessage(status: Int, body: String): String {
         val detail = runCatching {

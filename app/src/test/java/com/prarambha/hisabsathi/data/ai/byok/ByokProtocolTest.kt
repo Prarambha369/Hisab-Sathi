@@ -72,4 +72,13 @@ class ByokProtocolTest {
         assertTrue(err.startsWith("The API key was rejected."))
         assertEquals("The provider returned an error (500).", ByokProtocol.errorMessage(500, "<html>"))
     }
+
+    @Test
+    fun `numbers that identify people are masked, amounts and dates are not`() {
+        assertEquals("••• Load eSewa", ByokProtocol.redact("9841234567 Load eSewa"))
+        assertEquals("Card •••", ByokProtocol.redact("Card 4111 1111 1111 1111"))
+        assertEquals("- Dec 5, 1:30 PM: Bhatbhateni -रु 1,23,456.00 (Groceries)",
+            ByokProtocol.redact("- Dec 5, 1:30 PM: Bhatbhateni -रु 1,23,456.00 (Groceries)"))
+        assertEquals("2026-12-05", ByokProtocol.redact("2026-12-05"))
+    }
 }

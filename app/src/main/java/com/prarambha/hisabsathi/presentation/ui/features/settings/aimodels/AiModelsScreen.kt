@@ -131,6 +131,9 @@ fun AiModelsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                // Bring-your-own-key cloud chat; renders nothing while ByokFeature.ENABLED is false.
+                ByokSection()
                 Spacer(Modifier.height(110.dp))
             }
         }
