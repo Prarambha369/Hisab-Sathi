@@ -104,6 +104,9 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             val fullRescanToken = userPreferencesRepository.getFullRescanRequest()
             val fullRescan = fullRescanToken != 0L
             val scanMonths = userPreferencesRepository.getSmsScanMonths()
+            // SMS row IDs only grow; if the inbox was rebuilt and IDs restarted, forget the old one.
+            val lastScannedSmsId = userPreferencesRepository.getLastScannedSmsId()
+                ?.takeIf { it <= currentMaxSmsId() }
             val window = SmsScanWindow.compute(
                 nowMillis = System.currentTimeMillis(),
                 zone = ZoneId.systemDefault(),
@@ -112,6 +115,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 scanAllTime = userPreferencesRepository.getSmsScanAllTime(),
                 lastScanPeriod = userPreferencesRepository.getLastScanPeriod().first() ?: 0,
                 fullRescan = fullRescan,
+                lastScannedSmsId = lastScannedSmsId,
             )
             // Taken before reading, so messages that arrive while this scan runs are read next time.
             val scanStartedAt = System.currentTimeMillis()
@@ -504,11 +508,14 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
             // Every message in the window was handled: only now move the scan marker, so a
             // cancelled or killed scan is picked up again by the next incremental scan. If a
-            // message couldn't be saved, keep the old marker (and any pending full rescan) so the
+            // message couldn't be saved, keep the old markers (and any pending full rescan) so the
             // next scan reads it again; the worker still finishes, so a message that always fails
             // can't make it loop.
             if (saveFailures == 0) {
                 userPreferencesRepository.setLastScanTimestamp(scanStartedAt)
+                messages.maxOfOrNull { it.id }?.let { maxRead ->
+                    userPreferencesRepository.setLastScannedSmsId(maxOf(maxRead, lastScannedSmsId ?: 0L))
+                }
                 if (window.isFull) {
                     userPreferencesRepository.setLastScanPeriod(scanMonths)
                     userPreferencesRepository.completeFullRescan(fullRescanToken)
@@ -580,6 +587,19 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
         }
     }
 
+    /** Highest `_id` in the SMS provider right now, or [Long.MAX_VALUE] if it can't be read. */
+    private fun currentMaxSmsId(): Long = try {
+        applicationContext.contentResolver.query(
+            Telephony.Sms.CONTENT_URI,
+            arrayOf(Telephony.Sms._ID),
+            null,
+            null,
+            "${Telephony.Sms._ID} DESC LIMIT 1"
+        )?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: Long.MAX_VALUE
+    } catch (e: Exception) {
+        Long.MAX_VALUE
+    }
+
     /**
      * Reads inbox SMS from [window] onwards, oldest first.
      */
@@ -592,11 +612,26 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
             // Query SMS inbox from the scan start time in chronological order so
             // balance reconstruction uses earlier messages before later ones.
+            // Mirrors SmsScanWindow.Window.selects().
+            val newerThanId = window.newerThanSmsId
+            val (selection, args) = if (newerThanId == null) {
+                "${Telephony.Sms.TYPE} = ? AND ${Telephony.Sms.DATE} >= ?" to
+                    arrayOf(Telephony.Sms.MESSAGE_TYPE_INBOX.toString(), scanStartTime.toString())
+            } else {
+                "${Telephony.Sms.TYPE} = ? AND (${Telephony.Sms.DATE} >= ? OR " +
+                    "(${Telephony.Sms._ID} > ? AND ${Telephony.Sms.DATE} >= ?))" to
+                    arrayOf(
+                        Telephony.Sms.MESSAGE_TYPE_INBOX.toString(),
+                        scanStartTime.toString(),
+                        newerThanId.toString(),
+                        window.periodStartMillis.toString()
+                    )
+            }
             val cursor = applicationContext.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
                 SMS_PROJECTION,
-                "${Telephony.Sms.TYPE} = ? AND ${Telephony.Sms.DATE} >= ?",
-                arrayOf(Telephony.Sms.MESSAGE_TYPE_INBOX.toString(), scanStartTime.toString()),
+                selection,
+                args,
                 "${Telephony.Sms.DATE} ASC"
             )
 
