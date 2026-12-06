@@ -832,7 +832,7 @@ fun HisabSathiNavHost(
                             "This reads your SMS again and adds bank and wallet transactions that were missed, " +
                                     "for example after a parser update.\n\n" +
                                     "Nothing is deleted: transactions you already have are skipped, and ones you " +
-                                    "deleted stay deleted. You can cancel at any time."
+                                    "deleted stay deleted. You can cancel at any time; the next scan then reads the whole period again."
                         )
                     },
                     confirmButton = {

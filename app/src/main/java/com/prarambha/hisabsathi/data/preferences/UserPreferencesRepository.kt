@@ -39,6 +39,7 @@ constructor(@ApplicationContext private val context: Context) {
         val SMS_SCAN_ALL_TIME = booleanPreferencesKey("sms_scan_all_time")
         val LAST_SCAN_TIMESTAMP = longPreferencesKey("last_scan_timestamp")
         val LAST_SCAN_PERIOD = intPreferencesKey("last_scan_period")
+        val FULL_RESCAN_PENDING = booleanPreferencesKey("full_rescan_pending")
         val BASE_CURRENCY = stringPreferencesKey("base_currency")
 
         // Theme preferences
@@ -299,6 +300,16 @@ constructor(@ApplicationContext private val context: Context) {
     suspend fun setLastScanTimestamp(timestamp: Long) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.LAST_SCAN_TIMESTAMP] = timestamp
+        }
+    }
+
+    /** A full rescan was asked for and hasn't completed yet; scans stay full until one does. */
+    suspend fun isFullRescanPending(): Boolean =
+        context.dataStore.data.map { preferences -> preferences[PreferencesKeys.FULL_RESCAN_PENDING] ?: false }.first()
+
+    suspend fun setFullRescanPending(pending: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.FULL_RESCAN_PENDING] = pending
         }
     }
 

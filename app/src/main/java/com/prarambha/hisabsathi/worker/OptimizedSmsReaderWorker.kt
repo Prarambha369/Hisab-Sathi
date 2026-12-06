@@ -93,7 +93,12 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
             // Full rescan (Settings, Home): re-read the whole scan window but keep every saved row.
             // Duplicates and transactions the user deleted are skipped through their hash.
-            val fullRescan = inputData.getBoolean(INPUT_FULL_RESCAN, false)
+            // A cancelled or killed full rescan stays pending, so the next scan reads the whole
+            // window again instead of only the last few days.
+            if (inputData.getBoolean(INPUT_FULL_RESCAN, false)) {
+                userPreferencesRepository.setFullRescanPending(true)
+            }
+            val fullRescan = userPreferencesRepository.isFullRescanPending()
             val scanMonths = userPreferencesRepository.getSmsScanMonths()
             val window = SmsScanWindow.compute(
                 nowMillis = System.currentTimeMillis(),
@@ -187,8 +192,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                         val entity = parsedTransaction.toEntity()
 
                         // Check if this transaction was previously deleted by the user or already exists
-                        val existingTransaction = transactionRepository.getTransactionByHash(entity.transactionHash)
-                            ?: transactionRepository.getTransactionByHash(parsedTransaction.generateLegacyTransactionId())
+                        val existingTransaction = transactionRepository.findExistingForSms(entity, parsedTransaction.generateLegacyTransactionId())
                         if (existingTransaction != null) {
                             if (existingTransaction.isDeleted) {
                                 if (BuildConfig.DEBUG) Log.d(TAG, "Skipping previously deleted transaction with hash: ${existingTransaction.transactionHash}")
@@ -490,6 +494,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             userPreferencesRepository.setLastScanTimestamp(scanStartedAt)
             if (window.isFull) {
                 userPreferencesRepository.setLastScanPeriod(scanMonths)
+                userPreferencesRepository.setFullRescanPending(false)
             }
 
             // Clean up old unrecognized SMS entries

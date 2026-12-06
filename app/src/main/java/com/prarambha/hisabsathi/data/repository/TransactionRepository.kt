@@ -128,6 +128,22 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
     suspend fun getTransactionByHash(transactionHash: String): TransactionEntity? =
             transactionDao.getTransactionByHash(transactionHash)
 
+    /**
+     * The stored row for an SMS-parsed transaction, deleted ones included, so scans neither
+     * duplicate it nor bring a deleted one back. Matches the current hash, then the legacy hash,
+     * then the same SMS (sender, body and time): a parser update can change the parsed fields
+     * that go into the hash, but not the SMS itself.
+     */
+    suspend fun findExistingForSms(entity: TransactionEntity, legacyHash: String): TransactionEntity? =
+        transactionDao.getTransactionByHash(entity.transactionHash)
+            ?: transactionDao.getTransactionByHash(legacyHash)
+            ?: run {
+                val sender = entity.smsSender
+                val body = entity.smsBody
+                if (sender.isNullOrEmpty() || body.isNullOrEmpty()) null
+                else transactionDao.getTransactionBySms(sender, body, entity.dateTime)
+            }
+
     suspend fun undoDeleteTransaction(transaction: TransactionEntity) {
         transactionDao.updateTransaction(transaction.copy(isDeleted = false))
     }

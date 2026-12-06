@@ -477,7 +477,7 @@ fun SMSScreen(
                         else "Hisab Sathi reads the last $smsScanMonths months of SMS again") +
                             " and adds bank and wallet transactions it missed, for example after a parser update.\n\n" +
                             "Nothing is deleted. Transactions you already have are skipped, and ones you " +
-                            "deleted stay deleted. You can cancel at any time; the next scan picks up from where it stopped.",
+                            "deleted stay deleted. You can cancel at any time; the next scan then reads the whole period again.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 },

@@ -110,8 +110,7 @@ class SmsTransactionProcessor @Inject constructor(
             val entity = parsedTransaction.toEntity()
 
             // Check if this transaction was previously deleted by the user or already exists
-            val existingTransaction = transactionRepository.getTransactionByHash(entity.transactionHash)
-                ?: transactionRepository.getTransactionByHash(parsedTransaction.generateLegacyTransactionId())
+            val existingTransaction = transactionRepository.findExistingForSms(entity, parsedTransaction.generateLegacyTransactionId())
             if (existingTransaction != null) {
                 if (existingTransaction.isDeleted) {
                     if (BuildConfig.DEBUG) Log.d(TAG, "Skipping previously deleted transaction with hash: ${existingTransaction.transactionHash}")
