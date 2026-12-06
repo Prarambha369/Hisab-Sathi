@@ -522,10 +522,13 @@ class HomeViewModel @Inject constructor(
      * @param forceResync If true, performs a full resync from scratch, reprocessing all SMS messages.
      *                    This is useful when bank parsers have been updated and old transactions need to be re-parsed.
      *                    If false (default), performs an incremental scan for new messages only.
+     * @param fullRescan If true, re-reads the whole scan window without deleting anything: saved and
+     *                   user-deleted transactions are skipped by their hash, missed ones are added.
      */
-    fun scanSmsMessages(forceResync: Boolean = false) {
+    fun scanSmsMessages(forceResync: Boolean = false, fullRescan: Boolean = false) {
         val inputData = workDataOf(
-            OptimizedSmsReaderWorker.INPUT_FORCE_RESYNC to forceResync
+            OptimizedSmsReaderWorker.INPUT_FORCE_RESYNC to forceResync,
+            OptimizedSmsReaderWorker.INPUT_FULL_RESCAN to fullRescan
         )
 
         val workRequest = OneTimeWorkRequestBuilder<OptimizedSmsReaderWorker>()

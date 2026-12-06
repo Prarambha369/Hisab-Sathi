@@ -378,6 +378,7 @@ fun HisabSathiNavHost(
                     SMSScreen(
                         onNavigateBack = { navController.safePopBackStack() },
                         onNavigateToUnrecognizedSms = { navController.safeNavigate(UnrecognizedSms) },
+                        onFullRescan = { homeViewModel.scanSmsMessages(fullRescan = true) },
                         blurEffects = themeUiState.blurEffects
                     )
                 }
