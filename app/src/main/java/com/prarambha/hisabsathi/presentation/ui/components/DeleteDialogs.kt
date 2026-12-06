@@ -177,7 +177,7 @@ fun DeleteMultipleTransactionsDialog(
         },
         text = {
             Text(
-                text = "This action is irreversible. The selected transactions will be permanently deleted and cannot be recovered.",
+                text = "They disappear from your lists and totals, and SMS rescans won't add them back. Tap Undo right after deleting if you change your mind.",
                 style = MaterialTheme.typography.bodyMedium
             )
         },

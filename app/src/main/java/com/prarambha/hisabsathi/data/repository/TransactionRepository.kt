@@ -132,19 +132,31 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
         transactionDao.updateTransaction(transaction.copy(isDeleted = false))
     }
 
-    suspend fun deleteTransactions(transactions: List<TransactionEntity>, hardDelete: Boolean = false) {
-        val transactionIds = transactions.map { it.id }
+    /**
+     * Deletes many transactions at once. The default soft delete keeps each row (and its
+     * transaction hash) with `is_deleted = 1`, so SMS rescans recognise the message and skip it
+     * instead of importing it again. A hard delete drops the hash, so rescans bring rows back.
+     */
+    suspend fun deleteTransactions(transactions: List<TransactionEntity>, hardDelete: Boolean = false) =
+        deleteTransactionsByIds(transactions.map { it.id }, hardDelete)
+
+    suspend fun deleteTransactionsByIds(transactionIds: Collection<Long>, hardDelete: Boolean = false) {
+        val batches = sqliteBatches(transactionIds)
+        if (batches.isEmpty()) return
         if (hardDelete) {
-            transactionDao.deleteTransactionsByIds(transactionIds)
+            transactionDao.hardDeleteInBatches(batches)
         } else {
-            transactionDao.softDeleteTransactions(transactionIds)
+            transactionDao.setDeletedInBatches(batches, deleted = true)
         }
     }
 
-    suspend fun undoDeleteTransactions(transactions: List<TransactionEntity>) {
-        transactions.forEach { transaction ->
-            transactionDao.updateTransaction(transaction.copy(isDeleted = false))
-        }
+    /** Undoes a soft delete. Only the flag changes, so edits made since are kept. */
+    suspend fun undoDeleteTransactions(transactions: List<TransactionEntity>) =
+        restoreTransactionsByIds(transactions.map { it.id })
+
+    suspend fun restoreTransactionsByIds(transactionIds: Collection<Long>) {
+        val batches = sqliteBatches(transactionIds)
+        if (batches.isNotEmpty()) transactionDao.setDeletedInBatches(batches, deleted = false)
     }
 
     suspend fun updateCategoryForMerchant(merchantName: String, newCategory: String) {
@@ -359,5 +371,16 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
     ): List<TransactionEntity> {
         return transactionDao.findPotentialDuplicates(startDate, endDate)
             .filter { it.amount.compareTo(amount) == 0 }
+    }
+
+    companion object {
+        /**
+         * Android 8 ships SQLite 3.18, which allows at most 999 bound variables per statement,
+         * so `IN (:ids)` lists are split. "Select all" on a long history easily passes 999.
+         */
+        const val SQLITE_ID_BATCH = 500
+
+        fun sqliteBatches(ids: Collection<Long>): List<List<Long>> =
+            ids.distinct().chunked(SQLITE_ID_BATCH)
     }
 }
