@@ -1,10 +1,8 @@
 package com.prarambha.hisabsathi.data.ai.byok
 
 /**
- * What the user is told before cloud chat is turned on. Kept next to the code that builds the
- * request so the two stay in step: the chat sends the system prompt from LlmRepository (this
- * month's totals, top categories, subscriptions, up to 10 recent transactions with merchant,
- * amount, category and date) plus the conversation.
+ * What the user is told before cloud chat is turned on. Kept next to [ByokContext], which builds
+ * what is actually sent, so the two stay in step.
  */
 object ByokDisclosure {
     const val TITLE = "Send AI chat to the cloud?"
@@ -14,10 +12,11 @@ object ByokDisclosure {
 
         Sent with every chat message:
         • Your question and the earlier messages in this chat
-        • A spending summary: this month's income and spending, top categories, subscriptions, and up to 10 recent transactions (merchant or payee name, amount, category, date)
+        • A spending summary: this month's income and spending, top categories, top shops and services, how much your subscriptions cost, and recent amounts by category and day
 
         Never sent:
-        • SMS text, account or card numbers, balances, or your phone number
+        • SMS text, account or card numbers, balances, or phone numbers
+        • Names of people you paid or who paid you (transfers are left out)
         • Bill photos and anything outside the chat
 
         ${config.host} handles this data under its own privacy policy and may keep it. You can turn this off or delete the key at any time; on-device chat keeps working without it.

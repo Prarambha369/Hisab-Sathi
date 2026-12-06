@@ -40,8 +40,8 @@ import com.prarambha.hisabsathi.data.ai.byok.ByokProvider
 import com.prarambha.hisabsathi.presentation.ui.theme.Spacing
 
 /**
- * "Use your own API key" card on the AI Models screen. Hidden while [ByokFeature.ENABLED] is
- * false. On-device stays the default: cloud chat needs a key, a URL, and the user accepting
+ * "Use your own API key" card on the AI Models screen (hidden if [ByokFeature.ENABLED] is
+ * turned off). On-device stays the default: cloud chat needs a key, a URL, and the user accepting
  * [ByokDisclosure] for that exact host.
  */
 @Composable

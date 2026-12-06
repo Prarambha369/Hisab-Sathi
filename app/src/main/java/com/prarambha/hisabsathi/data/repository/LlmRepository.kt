@@ -3,6 +3,13 @@ package com.prarambha.hisabsathi.data.repository
 import com.prarambha.hisabsathi.BuildConfig
 
 import android.util.Log
+import com.prarambha.hisabsathi.data.ai.byok.ByokClient
+import com.prarambha.hisabsathi.data.ai.byok.ByokContext
+import com.prarambha.hisabsathi.data.ai.byok.ByokKeyStore
+import com.prarambha.hisabsathi.data.ai.byok.ByokProtocol
+import com.prarambha.hisabsathi.data.ai.byok.ByokSettings
+import com.prarambha.hisabsathi.data.ai.byok.ChatRole
+import com.prarambha.hisabsathi.data.ai.byok.ChatTurn
 import com.prarambha.hisabsathi.data.database.dao.ChatDao
 import com.prarambha.hisabsathi.data.database.entity.ChatMessage
 import com.prarambha.hisabsathi.data.database.entity.TransactionType
@@ -12,6 +19,7 @@ import com.prarambha.hisabsathi.data.preferences.UserPreferencesRepository
 import com.prarambha.hisabsathi.domain.service.LlmService
 import com.prarambha.hisabsathi.utils.CurrencyUtils
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -23,7 +31,10 @@ class LlmRepository @Inject constructor(
     private val chatDao: ChatDao,
     private val modelRepository: ModelRepository,
     private val aiContextRepository: AiContextRepository,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val byokSettings: ByokSettings,
+    private val byokKeyStore: ByokKeyStore,
+    private val byokClient: ByokClient,
 ) {
     fun getAllMessages(): Flow<List<ChatMessage>> = chatDao.getAllMessages()
     
@@ -70,6 +81,12 @@ class LlmRepository @Inject constructor(
     }
     
     fun sendMessageStream(userMessage: String): Flow<String> = flow {
+        // Bring-your-own-key cloud chat, only when the user turned it on and accepted the disclosure.
+        if (byokSettings.state.value.active) {
+            emitAll(sendMessageStreamCloud(userMessage))
+            return@flow
+        }
+
         // Check if this is the first message (no existing messages)
         val existingMessages = chatDao.getAllMessagesForContext()
         val isNewChat = existingMessages.isEmpty()
@@ -175,6 +192,35 @@ class LlmRepository @Inject constructor(
         if (BuildConfig.DEBUG) Log.d("LlmRepository", "AI response saved")
     }
     
+    /**
+     * Cloud path: sends [ByokContext]'s narrowed summary (never the on-device system prompt, which
+     * names payees) plus the visible chat, all passed through [ByokProtocol.redact].
+     */
+    private fun sendMessageStreamCloud(userMessage: String): Flow<String> = flow {
+        val state = byokSettings.state.value
+        val apiKey = byokKeyStore.load()
+            ?: throw Exception("Your API key couldn't be read. Enter it again in Settings → AI Models.")
+
+        val history = chatDao.getAllMessagesForContext()
+            .filter { !it.isSystemPrompt }
+            .takeLast(CLOUD_HISTORY_MESSAGES)
+        val turns = buildList {
+            add(ChatTurn(ChatRole.SYSTEM, ByokContext.systemPrompt(aiContextRepository.getChatContext())))
+            history.forEach { msg ->
+                add(ChatTurn(if (msg.isUser) ChatRole.USER else ChatRole.ASSISTANT, ByokProtocol.redact(msg.message)))
+            }
+            add(ChatTurn(ChatRole.USER, ByokProtocol.redact(userMessage)))
+        }
+
+        chatDao.insertMessage(ChatMessage(message = userMessage, isUser = true))
+        val response = StringBuilder()
+        byokClient.stream(state.config, apiKey, turns).collect { part ->
+            response.append(part)
+            emit(part)
+        }
+        chatDao.insertMessage(ChatMessage(message = response.toString(), isUser = false))
+    }
+
     suspend fun deleteAllMessages() {
         chatDao.deleteAllMessages()
     }
@@ -297,5 +343,10 @@ class LlmRepository @Inject constructor(
         
         What would you like to know?
         """.trimIndent()
+    }
+
+    private companion object {
+        /** Earlier chat messages sent to a cloud provider with each question. */
+        const val CLOUD_HISTORY_MESSAGES = 20
     }
 }

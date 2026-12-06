@@ -8,9 +8,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Compile-time switch for the whole BYOK feature; off until the owner signs off on the cloud part. */
+/**
+ * Kill switch for the whole BYOK feature. Even when true, nothing leaves the phone until the
+ * user saves a key and accepts [ByokDisclosure] for that host (see [ByokState.active]).
+ */
 object ByokFeature {
-    const val ENABLED = false
+    const val ENABLED = true
 }
 
 data class ByokState(

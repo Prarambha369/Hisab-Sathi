@@ -28,4 +28,4 @@ Full list with priorities: `docs/BANK_SUPPORT.md` → "Roadmap: every Nepali mon
 - [x] Test with week-old unscanned messages (`SmsScanWindowTest`). Gap fixed: an SMS dated more than 3 days back that reaches the inbox after the last scan (restored from a backup, delivered late) is now read too, via the highest SMS row ID already scanned
 
 ## AI
-- [ ] BYOK (bring-your-own-key) as an alternative to the on-device MediaPipe model
+- [x] BYOK (bring-your-own-key) as an alternative to the on-device MediaPipe model: Settings → AI Models → Use your own API key (OpenAI-compatible or Anthropic). Off by default, chat only, disclosure names the host and lists what is sent, key in Android Keystore, "Cloud: <provider>" badge in chat
