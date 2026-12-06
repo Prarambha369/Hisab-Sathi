@@ -194,9 +194,13 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE transaction_hash = :transactionHash LIMIT 1")
     suspend fun getTransactionByHash(transactionHash: String): TransactionEntity?
 
-    /** A row (deleted or not) created from this exact SMS, whatever the parser made of it. */
-    @Query("SELECT * FROM transactions WHERE sms_sender = :sender AND sms_body = :body AND date_time = :dateTime LIMIT 1")
-    suspend fun getTransactionBySms(sender: String, body: String, dateTime: LocalDateTime): TransactionEntity?
+    /**
+     * A row (deleted or not) created from this exact SMS, whatever the parser made of it and
+     * whatever date the user later gave it. Nepali alerts carry a time, transaction ID or
+     * balance, so the same sender and body means the same message.
+     */
+    @Query("SELECT * FROM transactions WHERE sms_sender = :sender AND sms_body = :body LIMIT 1")
+    suspend fun getTransactionBySms(sender: String, body: String): TransactionEntity?
 
     @Query(
             """
