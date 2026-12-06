@@ -20,6 +20,9 @@ Status of every institution, with the alert shapes (templates) each parser reads
 |---|---|---|---|---|
 | eSewa | Wallet | ⚪ Generic | `ESEWA_ALERT` | `Payment Successful! You have paid NPR <amt> to <merchant>. Transaction ID: <id>`; most payments come as app notifications |
 | Khalti | Wallet | ⚪ Generic | `KHALTI_ALERT` | `Payment Successful! You have paid NPR <amt> to <merchant>. Transaction ID: <id>`; covers IME Pay |
+| Prabhu Pay | Wallet | ⏳ Needs sample | unknown | none yet: no public sample found (web, GitHub, Reddit archive); report one from Unrecognized Bank Messages |
+| Namaste Pay | Wallet | ⏳ Needs sample | unknown | none yet: no public sample found (web, GitHub, Reddit archive); report one from Unrecognized Bank Messages |
+| CellPay | Wallet | ⏳ Needs sample | unknown | none yet: no public sample found (web, GitHub, Reddit archive); report one from Unrecognized Bank Messages |
 | Nabil Bank | Commercial | ⚪ Generic | `NABIL_ALERT` | `your A/C XXXX<last4> has been debited\|credited by NPR <amt> on <date>. Available Bal: NPR <bal>` |
 | NMB Bank | Commercial | 🟡 Partial | `NMB_ALERT` | `A/C <acct> withdrawn NPR <amt> on <date>` · `Fund transfer of NPR <amt> to A/C <acct> was successful` |
 | Everest Bank | Commercial | ✅ Verified | `EBL_ALERT` | `Your A/c ###<n> is debited\|credited by NPR <amt> For: <remarks>. Never Share Password/OTP With Anyone` |
@@ -38,13 +41,16 @@ Status of every institution, with the alert shapes (templates) each parser reads
 | Prime Commercial Bank | Commercial | ✅ Verified | `PRIME_ALERT` | `NPR <amt> is withdrawn from\|deposited in A/C XXX#<n> on <date> <time>. Rmk: <remarks>. Good Baln: NPR <bal>` |
 | Kumari Bank | Commercial | 🟡 Partial | `*KUMARI*` (unconfirmed) | `A/C <acct> Credited\|Debited by NPR <amt> on <dd/mm/yyyy> <time>, <counterparty> Kumari Bank` (credit only seen) |
 | Rastriya Banijya Bank | Commercial | ⏳ Needs sample | `RBB_ALERT`? | none yet; kept under Unrecognized Bank Messages so users can report one |
+| Sanima Bank | Commercial | ⏳ Needs sample | unknown | none yet: no public sample found (web, GitHub, Reddit archive); report one from Unrecognized Bank Messages |
+| Agricultural Development Bank | Commercial | ⏳ Needs sample | unknown | none yet: no public sample found (web, GitHub, Reddit archive); report one from Unrecognized Bank Messages |
+| Muktinath Bikas Bank | Development | ⏳ Needs sample | unknown | none yet: no public sample found (web, GitHub, Reddit archive); report one from Unrecognized Bank Messages |
 | Lumbini Bikas Bank | Development | ✅ Verified | `LBBL_SMART` | `NPR <amt> has been withdrawn from\|deposited in your A/C <acct> on <date> <time>. Remarks: <remarks>;<txn id>` |
 | Manjushree Finance | Finance | 🟡 Partial | `MFL_ALERT` | `Your A/C ##<acct>, has been debited by NPR <amt> on <date> <time>,Remarks:<remarks>` (debit only seen) |
 <!-- support-chart:end -->
 
-Totals: 20 supported (9 verified, 7 partial, 4 generic), 1 waiting on a sample. Credit-card alerts aren't wired yet for any bank (see `TODO.md`).
+Totals: 21 supported (9 verified, 8 partial, 4 generic), 7 waiting on a sample. Credit-card alerts aren't wired yet for any bank (see `TODO.md`).
 
-## Supported Institutions (20)
+## Supported Institutions (21)
 
 ### Digital Wallets
 
@@ -73,6 +79,7 @@ Totals: 20 supported (9 verified, 7 partial, 4 generic), 1 waiting on a sample. 
 | **Standard Chartered Bank Nepal** | `StandardCharteredNepalParser.kt` | ✅ | ✅ | ✅ (ATM) | ✅ | — | Upstream samples are short and of unknown origin; format unconfirmed |
 | **Nepal SBI Bank** | `NepalSbiBankParser.kt` | ✅ | ✅ | ✅ (named `Ref:`) | ✅ | ✅ (numeric `Ref:`) | No balance in the alert |
 | **Prime Commercial Bank** | `PrimeCommercialBankParser.kt` | ✅ | ✅ | ✅ (`Rmk:`) | ✅ | — | "Good Baln: NPR …" read as balance; no transaction ID in the alert |
+| **Kumari Bank** | `KumariBankParser.kt` | ✅ | ✅ (credit seen) | ✅ (counterparty) | ✅ | — | "A/C 0#1234 Credited by NPR … on … , <name> Kumari Bank" from r/technepal; sender ID unconfirmed (`*KUMARI*`, `KBL_*`) |
 
 ### Development banks and finance companies
 
@@ -107,6 +114,7 @@ Samples for NIC Asia, Global IME, Prabhu, Nepal Bank and NIMB come from real, al
 | Machhapuchchhre Bank | `MBL_ALERT` (seen), `*MACHHAPUCHCHHRE*` |
 | Standard Chartered Nepal | `SC_ALERT` (seen) |
 | Nepal SBI Bank | `NSBI_ALERT` (seen) |
+| Kumari Bank | `*KUMARI*`, `KBL_*` (unconfirmed) |
 | Prime Commercial Bank | `PCBLNPKA`, `PRIME_ALERT` (seen), `PRIME`, `XX-PRIME-ALERT`, `*PRIMEBANK*`, `*PRIMECOMMERCIAL*` (not `PRIMELIFE` etc.) |
 | Lumbini Bikas Bank | `LBBL_SMART` (seen), `*LUMBINIBIKAS*` |
 | Manjushree Finance | `MFL_ALERT` (seen), `MFL`, `*MANJUSHREE*` |
@@ -134,7 +142,7 @@ val registry = BankParserRegistry.default()
 ```
 
 Parse order in `BankParserFactory` (first match wins):
-`Esewa → Khalti → Nabil → NMB → Everest → Laxmi Sunrise → Siddhartha → Himalayan → NIC Asia → Global IME → Prabhu → Nepal Bank → NIMB → Citizens → Machhapuchchhre → Standard Chartered Nepal → Nepal SBI → Prime Commercial → Lumbini Bikas → Manjushree Finance`
+`Esewa → Khalti → Nabil → NMB → Everest → Laxmi Sunrise → Siddhartha → Himalayan → NIC Asia → Global IME → Prabhu → Nepal Bank → NIMB → Citizens → Machhapuchchhre → Standard Chartered Nepal → Nepal SBI → Prime Commercial → Kumari → Lumbini Bikas → Manjushree Finance`
 
 ## Roadmap: every Nepali money institution
 
@@ -162,18 +170,18 @@ Priority: **P1** large customer base, build next · **P2** worth adding · **P3*
 | Prabhu Bank | Private | ✅ | — | Deposits only so far |
 | Nepal Bank Ltd (NBL) | State | ✅ | — | Oldest bank, very large customer base |
 | Rastriya Banijya Bank (RBB) | State | ⬜ | P1 | Largest state bank; no public SMS sample found (Dec 2026) |
-| Kumari Bank | Private | ⬜ | P2 | |
+| Kumari Bank | Private | 🟡 | P2 | One real credit (r/technepal) |
 | Prime Commercial Bank | Private | ✅ | — | Two upstream samples |
-| Sanima Bank | Private | ⬜ | P2 | |
+| Sanima Bank | Private | ⬜ | P2 | Needs sample |
 | Machhapuchchhre Bank | Private | ✅ | — | Two upstream samples |
 | Citizens Bank International | Private | ✅ | — | Three upstream samples |
-| Agricultural Development Bank (ADBL) | State | ⬜ | P2 | |
+| Agricultural Development Bank (ADBL) | State | ⬜ | P2 | Needs sample |
 | Nepal SBI Bank | Joint venture | ✅ | — | Two upstream samples |
 | Standard Chartered Bank Nepal | Foreign JV | ✅ | — | Upstream samples look shortened; needs a full real alert |
 
 ### Development banks (NRB class B, about 17; verify against NRB)
 
-✅ Lumbini Bikas Bank (two upstream samples). All others ⬜, P2 unless noted: Jyoti Bikas Bank, Garima Bikas Bank, Muktinath Bikas Bank (P1 within this class, the largest), Shine Resunga Development Bank, Kamana Sewa Bikas Bank, Mahalaxmi Bikas Bank, Shangrila Development Bank, Excel Development Bank, Miteri Development Bank, Narayani Development Bank, Karnali Development Bank, Sindhu Bikas Bank, Green Development Bank, Salapa Bikas Bank, Saptakoshi Development Bank, Corporate Development Bank.
+✅ Lumbini Bikas Bank (two upstream samples). All others ⬜, P2 unless noted: Jyoti Bikas Bank, Garima Bikas Bank, Muktinath Bikas Bank (P1 within this class, the largest; needs sample), Shine Resunga Development Bank, Kamana Sewa Bikas Bank, Mahalaxmi Bikas Bank, Shangrila Development Bank, Excel Development Bank, Miteri Development Bank, Narayani Development Bank, Karnali Development Bank, Sindhu Bikas Bank, Green Development Bank, Salapa Bikas Bank, Saptakoshi Development Bank, Corporate Development Bank.
 
 ### Finance companies (NRB class C, about 17; verify against NRB)
 
@@ -190,9 +198,9 @@ P3. Most members don't receive SMS alerts. If samples appear, start with the lar
 | eSewa | ✅ | — | |
 | Khalti | ✅ | — | |
 | IME Pay | ⬜ | P2 | Merged into Khalti ("IME by Khalti", July 2025); no public SMS sample found |
-| Prabhu Pay | ⬜ | P2 | |
-| Namaste Pay (Nepal Telecom) | ⬜ | P2 | |
-| CellPay | ⬜ | P2 | |
+| Prabhu Pay | ⬜ | P2 | Needs sample |
+| Namaste Pay (Nepal Telecom) | ⬜ | P2 | Needs sample |
+| CellPay | ⬜ | P2 | Needs sample |
 | MyPay | ⬜ | P3 | |
 | QPay | ⬜ | P3 | |
 | Hamro Pay | ⬜ | P3 | |

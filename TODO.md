@@ -10,9 +10,10 @@ Full list with priorities: `docs/BANK_SUPPORT.md` → "Roadmap: every Nepali mon
 - [x] IME Pay: merged into Khalti in 2025 and the app is gone from Play; Khalti covers it. No separate parser
 - [x] eSewa/Khalti app notifications: `WalletNotificationListener` (opt-in, Settings → SMS → Wallet notifications). Notification wording is unconfirmed; unread ones land in Unrecognized Bank Messages for reporting
 - [x] Port upstream PennyWise parsers with fixtures: Citizens, Machhapuchchhre, Standard Chartered Nepal, Nepal SBI, Prime, Lumbini Bikas, Manjushree Finance
-- [ ] P1 development bank: Muktinath Bikas
-- [ ] P2 commercial banks: Kumari, Sanima, ADBL; get a full real Standard Chartered Nepal alert (upstream samples look shortened)
-- [ ] P2 wallets: Prabhu Pay, Namaste Pay, CellPay
+- [ ] P1 development bank: Muktinath Bikas: **needs sample** (no public alert found on the web, GitHub or the Reddit archive, Dec 2026)
+- [x] Kumari Bank: parser from a real alert posted on r/technepal (credit only; sender ID unconfirmed)
+- [ ] P2 commercial banks: Sanima, ADBL: **needs sample** (none public); get a full real Standard Chartered Nepal alert (upstream samples look shortened)
+- [ ] P2 wallets: Prabhu Pay, Namaste Pay, CellPay: **needs sample** (none public)
 - [x] `EverestBankParser.canHandle()` no longer accepts bare numeric senders
 - [ ] Credit card transaction handling (base parser already reads card type / due date / min-due / available limit — wire real Nepali card SMS formats)
 - [x] Add chart for existing bank support and templates: `docs/BANK_SUPPORT.md` → Support chart, README, and Settings → SMS → Supported banks & wallets, all from `BankSupport.kt` (checked by `BankSupportTest`)
