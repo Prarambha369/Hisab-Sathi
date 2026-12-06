@@ -167,6 +167,9 @@ interface TransactionDao {
     @Query("UPDATE transactions SET is_deleted = 1 WHERE id IN (:transactionIds)")
     suspend fun softDeleteTransactions(transactionIds: List<Long>)
 
+    @Query("UPDATE transactions SET is_deleted = 0 WHERE id IN (:transactionIds)")
+    suspend fun restoreTransactions(transactionIds: List<Long>)
+
     @Query("DELETE FROM transactions WHERE id IN (:transactionIds)")
     suspend fun deleteTransactionsByIds(transactionIds: List<Long>)
 

@@ -292,6 +292,16 @@ class TransactionsViewModel @Inject constructor(
     }
     
     init {
+        // A filter or search change can hide selected rows; drop them so the count in the
+        // title and the confirm dialog always matches what Delete will remove.
+        viewModelScope.launch {
+            _uiState.map { state -> state.transactions.mapTo(HashSet()) { it.id } }
+                .distinctUntilChanged()
+                .collect { visibleIds ->
+                    _selectedTransactionIds.update { selected -> selected.intersect(visibleIds) }
+                }
+        }
+
         // Observe the main account's currency dynamically
         viewModelScope.launch {
             var lastBaseCurrency: String? = null
@@ -545,23 +555,25 @@ class TransactionsViewModel @Inject constructor(
         viewModelScope.launch {
             val selectedIds = _selectedTransactionIds.value
             if (selectedIds.isEmpty()) return@launch
-            
+
             val transactionsToDelete = _uiState.value.transactions.filter { it.id in selectedIds }
+            // Soft delete: rows keep their hash, so a rescan skips these SMS instead of
+            // importing them again.
+            transactionRepository.deleteTransactionsByIds(transactionsToDelete.map { it.id })
             _deletedTransactions.value = transactionsToDelete
-            transactionRepository.deleteTransactions(transactionsToDelete)
-            
+
             // Clear selection and exit selection mode
             _selectedTransactionIds.value = emptySet()
             _selectionMode.value = false
         }
     }
-    
+
     fun undoDeleteTransactions(transactions: List<TransactionEntity>) {
         viewModelScope.launch {
-            transactionRepository.undoDeleteTransactions(transactions)
+            transactionRepository.restoreTransactionsByIds(transactions.map { it.id })
         }
     }
-    
+
     fun clearDeletedTransactions() {
         _deletedTransactions.value = null
     }

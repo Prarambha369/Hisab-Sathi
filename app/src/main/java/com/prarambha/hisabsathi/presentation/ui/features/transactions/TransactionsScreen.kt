@@ -255,7 +255,7 @@ fun SharedTransitionScope.TransactionsScreen(
             
             scope.launch {
                 val result = snackbarHostState.showSnackbar(
-                    message = "${transactions.size} transactions deleted",
+                    message = if (transactions.size == 1) "1 transaction deleted" else "${transactions.size} transactions deleted",
                     actionLabel = "Undo",
                     duration = SnackbarDuration.Short
                 )
