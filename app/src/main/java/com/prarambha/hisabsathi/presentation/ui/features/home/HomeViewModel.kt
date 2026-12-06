@@ -533,14 +533,19 @@ class HomeViewModel @Inject constructor(
             .addTag(OptimizedSmsReaderWorker.WORK_NAME)
             .build()
 
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            OptimizedSmsReaderWorker.WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
-            workRequest
-        )
-
         // Update UI to show scanning
         _uiState.value = _uiState.value.copy(isScanning = true)
+
+        viewModelScope.launch {
+            // Saved before the work exists, so even a cancel before the worker starts leaves the
+            // full rescan pending for the next scan.
+            if (fullRescan) userPreferencesRepository.setFullRescanPending(true)
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                OptimizedSmsReaderWorker.WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                workRequest
+            )
+        }
 
         // Track work progress
         observeWorkProgress()
