@@ -1,0 +1,62 @@
+<!doctype html>
+<!--
+  Source of the README banner (banner.png at the repo root, 2560x1280).
+  Render from this folder: chromium --headless --force-device-scale-factor=2 --window-size=1280,640 --screenshot=../../banner.png banner.html
+  Needs the Inter, Noto Sans Devanagari and JetBrains Mono fonts installed.
+-->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:640px;background:#F4F1EA;font-family:Inter,sans-serif;color:#16181D;position:relative;overflow:hidden}
+.l{position:absolute;left:72px;top:64px;width:640px}
+.brand{display:flex;align-items:center;gap:20px}
+.brand img{width:84px;height:84px;border-radius:22px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.brand .nm{font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.brand .nm span{display:block;font-family:"Noto Sans Devanagari";font-weight:500;font-size:24px;color:#555B66;margin-top:6px;letter-spacing:0}
+h1{font-size:58px;line-height:1.04;font-weight:800;letter-spacing:-.035em;margin-top:44px}
+h1 em{font-style:normal;color:#B3261E}
+.sub{font-size:23px;color:#555B66;margin-top:20px;line-height:1.4;max-width:560px}
+.chips{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
+.chip{font-size:17px;font-weight:600;padding:9px 16px;border-radius:999px;background:#fff;border:1px solid #E3DED3}
+.chip.k{background:#16181D;color:#F4F1EA;border-color:#16181D}
+.r{position:absolute;right:56px;top:56px;bottom:56px;width:520px}
+.b{position:absolute;background:#fff;border-radius:20px 20px 20px 6px;padding:16px 20px;font-size:16.5px;line-height:1.4;box-shadow:0 1px 0 rgba(0,0,0,.05),0 10px 26px rgba(20,20,20,.08);font-family:"JetBrains Mono","DejaVu Sans Mono",monospace;color:#2A2D33;width:244px;z-index:3;font-size:14.5px}
+.b .s{display:block;font-family:Inter;font-size:12.5px;font-weight:700;color:#8A909B;margin-bottom:4px;letter-spacing:.06em}
+.b1{left:0;top:70px;transform:rotate(-2deg)}
+.b2{left:8px;top:240px;transform:rotate(1.5deg)}
+.phone{position:absolute;right:0;top:40px;width:236px;height:470px;border-radius:38px;background:#16181D;padding:10px;box-shadow:0 30px 60px rgba(0,0,0,.2);z-index:2}
+.scr{width:100%;height:100%;border-radius:29px;background:#FBFAF7;padding:24px 16px}
+.t{font-size:11px;color:#8A909B;font-weight:700;letter-spacing:.08em}
+.big{font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:3px;white-space:nowrap}
+.big small{font-size:13px;color:#8A909B;font-weight:600}
+.bar{height:6px;border-radius:6px;background:#E7E3DA;margin:10px 0 14px;overflow:hidden}.bar i{display:block;height:100%;width:62%;background:#B3261E}
+.row{display:flex;align-items:center;gap:9px;padding:9px 0;border-top:1px solid #EEEAE2}
+.dot{width:28px;height:28px;border-radius:8px;flex:none;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.n{flex:1;font-size:13px;font-weight:600;line-height:1.2}.n span{display:block;font-size:10.5px;color:#8A909B;font-weight:500}
+.a{font-size:13px;font-weight:700}.a.g{color:#2E7D32}
+.arrow{position:absolute;left:244px;top:250px;font-size:54px;color:#B3261E;font-weight:300}
+.lock{position:absolute;left:8px;bottom:60px;font-size:15px;color:#555B66;display:flex;align-items:center;gap:8px;font-weight:600}
+.lock i{width:10px;height:10px;border-radius:50%;background:#2E7D32;display:inline-block}
+</style></head><body>
+<div class="l">
+  <div class="brand"><img src="hisab-sathi-logo.png"><div class="nm">Hisab Sathi<span>हिसाब साथी</span></div></div>
+  <h1>Every rupee, tracked.<br><em>Nothing leaves</em> your phone.</h1>
+  <div class="sub">Turns Nepali bank SMS and eSewa / Khalti alerts into one clean money timeline.</div>
+  <div class="chips"><span class="chip k">Open source</span><span class="chip">On-device AI</span><span class="chip">No server, no account</span></div>
+</div>
+<div class="r">
+  <div class="b b1"><span class="s">BANK SMS</span>A/C XXXX1234 Dr NPR 1,250.00 on 06-12. Bal NPR XX,XXX</div>
+  <div class="b b2"><span class="s">ESEWA</span>Paid NPR 2,340 to Bhatbhateni. Txn ID XXXX</div>
+  <div class="arrow">→</div>
+  <div class="lock"><i></i>Read on-device</div>
+  <div class="phone"><div class="scr">
+    <div class="t">YO MAHINA KHARCHA</div>
+    <div class="big">NPR 18,420 <small>/ 30k</small></div>
+    <div class="bar"><i></i></div>
+    <div class="row"><div class="dot" style="background:#60BB46">e</div><div class="n">Bhatbhateni<span>eSewa · Groceries</span></div><div class="a">-2,340</div></div>
+    <div class="row"><div class="dot" style="background:#5C2D91">K</div><div class="n">NEA bill<span>Khalti · Utilities</span></div><div class="a">-1,180</div></div>
+    <div class="row"><div class="dot" style="background:#1F4E9E">B</div><div class="n">ATM<span>Bank SMS · Cash</span></div><div class="a">-5,000</div></div>
+    <div class="row"><div class="dot" style="background:#C2410C">Q</div><div class="n">Momo pasal<span>QR · Food</span></div><div class="a">-360</div></div>
+    <div class="row"><div class="dot" style="background:#2E7D32">+</div><div class="n">Salary<span>Bank SMS</span></div><div class="a g">+30,000</div></div>
+  </div></div>
+</div>
+</body></html>
