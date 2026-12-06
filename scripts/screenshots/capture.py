@@ -226,7 +226,7 @@ def onboarding():
             sh("input keyevent 123")  # move to end, then clear the prefilled name
             for _ in range(12):
                 sh("input keyevent 67")
-            sh("input text Demo")
+            sh("input text Aarati")  # made-up demo name
             sh("input keyevent 4")  # back hides the keyboard
             time.sleep(1)
             tap(r"^Finish Setup$")
