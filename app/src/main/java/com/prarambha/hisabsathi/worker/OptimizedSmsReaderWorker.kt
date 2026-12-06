@@ -30,6 +30,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -71,7 +72,6 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
         const val PROGRESS_ESTIMATED_TIME_REMAINING = "estimated_time_remaining"
         const val PROGRESS_CURRENT_BATCH = "current_batch"
         const val PROGRESS_TOTAL_BATCHES = "total_batches"
-        const val INPUT_FORCE_RESYNC = "force_resync"
         const val INPUT_FULL_RESCAN = "full_rescan"
         const val PROGRESS_IS_FULL_RESCAN = "is_full_rescan"
         private const val PROGRESS_EVERY_MESSAGES = 25
@@ -89,19 +89,9 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
-            // Check if this is a force resync request
-            val forceResync = inputData.getBoolean(INPUT_FORCE_RESYNC, false)
-            if (BuildConfig.DEBUG) Log.d(TAG, "Starting SMS reading and parsing work... (forceResync: $forceResync)")
+            if (BuildConfig.DEBUG) Log.d(TAG, "Starting SMS reading and parsing work...")
 
-            // If force resync, clear existing data first so old messages are reprocessed
-            if (forceResync) {
-                if (BuildConfig.DEBUG) Log.d(TAG, "Force resync: Clearing existing transactions and account balances...")
-                transactionRepository.deleteAllTransactions()
-                accountBalanceRepository.deleteAllBalances()
-                if (BuildConfig.DEBUG) Log.d(TAG, "Force resync: Database cleared, starting fresh scan")
-            }
-
-            // Full rescan (Settings): re-read the whole scan window but keep every saved row.
+            // Full rescan (Settings, Home): re-read the whole scan window but keep every saved row.
             // Duplicates and transactions the user deleted are skipped through their hash.
             val fullRescan = inputData.getBoolean(INPUT_FULL_RESCAN, false)
             val scanMonths = userPreferencesRepository.getSmsScanMonths()
@@ -112,7 +102,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 scanMonths = scanMonths,
                 scanAllTime = userPreferencesRepository.getSmsScanAllTime(),
                 lastScanPeriod = userPreferencesRepository.getLastScanPeriod().first() ?: 0,
-                fullRescan = forceResync || fullRescan,
+                fullRescan = fullRescan,
             )
             // Taken before reading, so messages that arrive while this scan runs are read next time.
             val scanStartedAt = System.currentTimeMillis()
@@ -247,7 +237,9 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                             }
                         }
 
-                        try {
+                        // Saving the row and its balance must finish together; a cancel waits for
+                        // this message and then stops at the next loop check.
+                        withContext(NonCancellable) { try {
                             // Check if this transaction matches an active subscription
                             val matchedSubscription = subscriptionRepository.matchTransactionToSubscription(
                                 entityWithRules.merchantName,
@@ -462,7 +454,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                             }
                         } catch (e: Exception) {
                             if (BuildConfig.DEBUG) Log.e(TAG, "Error saving transaction: ${e.message}")
-                        }
+                        } }
                     }
                 } else {
                     if (com.prarambha.hisabsathi.core.FinancialSender.isPotentialFinancialSender(sms.sender)) {
