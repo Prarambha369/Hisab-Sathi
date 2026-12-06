@@ -215,6 +215,10 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id IN (:transactionIds)")
     suspend fun deleteTransactionsByIds(transactionIds: List<Long>)
 
+    /** Drops deleted rows (and their hashes) dated before [cutoff]. Returns how many. */
+    @Query("DELETE FROM transactions WHERE is_deleted = 1 AND date_time < :cutoff")
+    suspend fun purgeDeletedBefore(cutoff: LocalDateTime): Int
+
     // Method to check if transaction exists by hash (including deleted)
     @Query("SELECT * FROM transactions WHERE transaction_hash = :transactionHash LIMIT 1")
     suspend fun getTransactionByHash(transactionHash: String): TransactionEntity?

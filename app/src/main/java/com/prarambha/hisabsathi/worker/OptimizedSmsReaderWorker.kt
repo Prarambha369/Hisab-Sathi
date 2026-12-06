@@ -517,6 +517,25 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 Log.w(TAG, "$saveFailures message(s) not saved; the next scan reads this window again")
             }
 
+            // Drop deleted transactions whose SMS no scan can read any more (older than six
+            // months and than the full scan window); newer ones keep their hash so they stay deleted.
+            try {
+                val fullWindow = SmsScanWindow.compute(
+                    nowMillis = scanStartedAt,
+                    zone = ZoneId.systemDefault(),
+                    lastScanTimestamp = scanStartedAt,
+                    scanMonths = scanMonths,
+                    scanAllTime = userPreferencesRepository.getSmsScanAllTime(),
+                    lastScanPeriod = scanMonths,
+                    fullRescan = true,
+                )
+                val cutoff = DeletedTransactionRetention.cutoff(scanStartedAt, ZoneId.systemDefault(), fullWindow.startMillis)
+                val purged = transactionRepository.purgeDeletedBefore(cutoff)
+                if (BuildConfig.DEBUG) Log.d(TAG, "Purged $purged deleted transactions dated before $cutoff")
+            } catch (e: Exception) {
+                if (BuildConfig.DEBUG) Log.e(TAG, "Error purging old deleted transactions: ${e.message}")
+            }
+
             // Clean up old unrecognized SMS entries
             try {
                 unrecognizedSmsRepository.cleanupOldEntries()

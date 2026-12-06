@@ -20,7 +20,7 @@ Full list with priorities: `docs/BANK_SUPPORT.md` → "Roadmap: every Nepali mon
 
 ## Parsing & Data Integrity
 - [x] Fix transaction hash collision issue: the ID now includes reference, account, balance, merchant and a hash of the full SMS (`ParsedTransaction.generateTransactionId`, legacy hash kept for old rows)
-- [ ] Cleanup deleted hashes older than 6 months
+- [x] Cleanup deleted hashes older than 6 months: after each completed scan, deleted rows dated before both 6 months ago and the full scan window are purged (`DeletedTransactionRetention`); newer ones keep their hash so rescans can't bring them back
 - [x] Bulk delete: long-press a transaction to multi-select, Select all, confirm, Undo from the snackbar. Soft delete keeps the hashes so rescans skip those SMS; ID lists are batched under SQLite's 999-variable limit
 - [x] Full rescan option in Settings → SMS: re-reads the scan window without deleting anything (saved and deleted transactions are skipped by hash), shows progress, cancel is safe (the scan marker only moves after a complete scan)
 
