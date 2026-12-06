@@ -170,6 +170,23 @@ interface TransactionDao {
     @Query("UPDATE transactions SET is_deleted = 0 WHERE id IN (:transactionIds)")
     suspend fun restoreTransactions(transactionIds: List<Long>)
 
+    /**
+     * Sets `is_deleted` for many rows in one database transaction, so a failure or a cancel
+     * leaves the whole selection as it was. IDs go in [batches] because Android 8 ships
+     * SQLite 3.18, which allows at most 999 bound variables per statement.
+     */
+    @Transaction
+    suspend fun setDeletedInBatches(batches: List<List<Long>>, deleted: Boolean) {
+        batches.forEach { batch ->
+            if (deleted) softDeleteTransactions(batch) else restoreTransactions(batch)
+        }
+    }
+
+    @Transaction
+    suspend fun hardDeleteInBatches(batches: List<List<Long>>) {
+        batches.forEach { deleteTransactionsByIds(it) }
+    }
+
     @Query("DELETE FROM transactions WHERE id IN (:transactionIds)")
     suspend fun deleteTransactionsByIds(transactionIds: List<Long>)
 

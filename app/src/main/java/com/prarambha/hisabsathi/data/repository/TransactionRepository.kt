@@ -141,12 +141,12 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
         deleteTransactionsByIds(transactions.map { it.id }, hardDelete)
 
     suspend fun deleteTransactionsByIds(transactionIds: Collection<Long>, hardDelete: Boolean = false) {
-        sqliteBatches(transactionIds).forEach { batch ->
-            if (hardDelete) {
-                transactionDao.deleteTransactionsByIds(batch)
-            } else {
-                transactionDao.softDeleteTransactions(batch)
-            }
+        val batches = sqliteBatches(transactionIds)
+        if (batches.isEmpty()) return
+        if (hardDelete) {
+            transactionDao.hardDeleteInBatches(batches)
+        } else {
+            transactionDao.setDeletedInBatches(batches, deleted = true)
         }
     }
 
@@ -155,7 +155,8 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
         restoreTransactionsByIds(transactions.map { it.id })
 
     suspend fun restoreTransactionsByIds(transactionIds: Collection<Long>) {
-        sqliteBatches(transactionIds).forEach { transactionDao.restoreTransactions(it) }
+        val batches = sqliteBatches(transactionIds)
+        if (batches.isNotEmpty()) transactionDao.setDeletedInBatches(batches, deleted = false)
     }
 
     suspend fun updateCategoryForMerchant(merchantName: String, newCategory: String) {

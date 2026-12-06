@@ -9,17 +9,32 @@ import java.lang.reflect.Proxy
 
 class TransactionRepositoryBulkDeleteTest {
 
-    /** Records every DAO call; suspend methods return Unit at once (no real suspension). */
+    /**
+     * Records the statements the repository asks for. Suspend methods return Unit at once
+     * (no real suspension). The `@Transaction` batch methods are mirrored here (Room wraps
+     * the real ones in one transaction) and counted in [transactions].
+     */
     private class RecordingDao {
         val calls = mutableListOf<Pair<String, List<Long>>>()
+        var transactions = 0
 
         @Suppress("UNCHECKED_CAST")
         val dao: TransactionDao = Proxy.newProxyInstance(
             TransactionDao::class.java.classLoader,
             arrayOf(TransactionDao::class.java)
         ) { _, method, args ->
-            val ids = args?.firstOrNull() as? List<Long>
-            if (ids != null) calls += method.name to ids
+            when (method.name) {
+                "setDeletedInBatches" -> {
+                    transactions++
+                    val name = if (args[1] as Boolean) "softDeleteTransactions" else "restoreTransactions"
+                    (args[0] as List<List<Long>>).forEach { calls += name to it }
+                }
+                "hardDeleteInBatches" -> {
+                    transactions++
+                    (args[0] as List<List<Long>>).forEach { calls += "deleteTransactionsByIds" to it }
+                }
+                else -> (args?.firstOrNull() as? List<Long>)?.let { calls += method.name to it }
+            }
             Unit
         } as TransactionDao
     }
@@ -30,6 +45,7 @@ class TransactionRepositoryBulkDeleteTest {
         TransactionRepository(recorder.dao).deleteTransactionsByIds(listOf(3L, 1L, 2L))
 
         assertEquals(listOf("softDeleteTransactions" to listOf(3L, 1L, 2L)), recorder.calls)
+        assertEquals(1, recorder.transactions)
     }
 
     @Test
@@ -41,6 +57,7 @@ class TransactionRepositoryBulkDeleteTest {
         assertTrue(recorder.calls.all { it.first == "softDeleteTransactions" })
         assertTrue(recorder.calls.all { it.second.size <= 999 })
         assertEquals(ids, recorder.calls.flatMap { it.second })
+        assertEquals("all batches share one transaction", 1, recorder.transactions)
     }
 
     @Test
@@ -51,5 +68,6 @@ class TransactionRepositoryBulkDeleteTest {
 
         assertTrue(recorder.calls.all { it.first == "restoreTransactions" && it.second.size <= 999 })
         assertEquals(ids, recorder.calls.flatMap { it.second })
+        assertEquals(1, recorder.transactions)
     }
 }
