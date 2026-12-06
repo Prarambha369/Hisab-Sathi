@@ -36,6 +36,7 @@ Status of every institution, with the alert shapes (templates) each parser reads
 | Standard Chartered Bank Nepal | Commercial | 🟡 Partial | `SC_ALERT` | `NPR <amt> has been debited from\|deposited into your account <n>.` (samples look shortened) |
 | Nepal SBI Bank | Commercial | ✅ Verified | `NSBI_ALERT` | `Your A/c XX<n> Debited\|Credited by NPR <amt> on <date> <time>,Ref: <ref>. -NSBI` |
 | Prime Commercial Bank | Commercial | ✅ Verified | `PRIME_ALERT` | `NPR <amt> is withdrawn from\|deposited in A/C XXX#<n> on <date> <time>. Rmk: <remarks>. Good Baln: NPR <bal>` |
+| Kumari Bank | Commercial | 🟡 Partial | `*KUMARI*` (unconfirmed) | `A/C <acct> Credited\|Debited by NPR <amt> on <dd/mm/yyyy> <time>, <counterparty> Kumari Bank` (credit only seen) |
 | Rastriya Banijya Bank | Commercial | ⏳ Needs sample | `RBB_ALERT`? | none yet; kept under Unrecognized Bank Messages so users can report one |
 | Lumbini Bikas Bank | Development | ✅ Verified | `LBBL_SMART` | `NPR <amt> has been withdrawn from\|deposited in your A/C <acct> on <date> <time>. Remarks: <remarks>;<txn id>` |
 | Manjushree Finance | Finance | 🟡 Partial | `MFL_ALERT` | `Your A/C ##<acct>, has been debited by NPR <amt> on <date> <time>,Remarks:<remarks>` (debit only seen) |

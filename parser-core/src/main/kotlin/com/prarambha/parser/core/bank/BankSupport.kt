@@ -135,6 +135,11 @@ object BankSupport {
             listOf("Dear Customer, NPR <amt> is withdrawn from|deposited in A/C XXX#<n> on <date> <time>. Rmk: <remarks>. Good Baln: NPR <bal>"),
         ),
         Entry(
+            "Kumari Bank", Kind.COMMERCIAL_BANK, Status.PARTIAL, "contains KUMARI, or KBL_ (unconfirmed)",
+            listOf("A/C <acct> Credited|Debited by NPR <amt> on <dd/mm/yyyy> <time>, <counterparty> Kumari Bank"),
+            "One real credit seen (r/technepal); sender ID unconfirmed",
+        ),
+        Entry(
             "Rastriya Banijya Bank", Kind.COMMERCIAL_BANK, Status.NEEDS_SAMPLE, "RBB_ALERT (expected)",
             emptyList(),
             "No public sample yet; its SMS are kept under Unrecognized Bank Messages for reporting",
