@@ -29,6 +29,7 @@ object BankParserFactory {
         StandardCharteredNepalParser(), // Standard Chartered Bank Nepal
         NepalSbiBankParser(),       // Nepal SBI Bank
         PrimeCommercialBankParser(), // Prime Commercial Bank
+        KumariBankParser(),         // Kumari Bank
 
         // Development banks and finance companies
         LumbiniBikasBankParser(),   // Lumbini Bikas Bank
