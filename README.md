@@ -84,33 +84,18 @@ Hisab Sathi is a comprehensive financial tracking manager designed for Nepal. It
 
 ## Supported Nepali Banks & Wallets
 
-Supporting **20 Nepali financial institutions** with **NPR currency**:
+Supporting **20 Nepali financial institutions** with **NPR currency**. Status per institution (✅ verified on real alerts · 🟡 partial · ⚪ generic wording, needs a real alert · ⏳ needs a sample):
 
-### 💳 Digital Wallets (2)
-- **eSewa** - Nepal's most popular digital wallet
-- **Khalti** - Popular digital wallet for payments
+| Wallets | Commercial banks | Development banks & finance |
+|---|---|---|
+| ⚪ eSewa | ⚪ Nabil Bank · 🟡 NMB Bank · ✅ Everest Bank | ✅ Lumbini Bikas Bank |
+| ⚪ Khalti (covers IME Pay) | 🟡 Laxmi Sunrise · 🟡 Siddhartha · ⚪ Himalayan | 🟡 Manjushree Finance |
+| | ✅ NIC Asia · ✅ Global IME · 🟡 Prabhu · ✅ Nepal Bank | |
+| | 🟡 Nepal Investment Mega Bank · ✅ Citizens · ✅ Machhapuchchhre | |
+| | 🟡 Standard Chartered Nepal · ✅ Nepal SBI · ✅ Prime Commercial | |
+| | ⏳ Rastriya Banijya Bank | |
 
-### 🏦 Commercial Banks (16)
-- **Nabil Bank** - First private bank of Nepal
-- **NMB Bank** - NMB Bank Limited
-- **Everest Bank** - Everest Bank Limited
-- **Laxmi Sunrise Bank** - Laxmi Sunrise Bank Limited
-- **Siddhartha Bank** - Siddhartha Bank Limited
-- **Himalayan Bank** - Himalayan Bank Limited
-- **NIC Asia Bank**
-- **Global IME Bank**
-- **Prabhu Bank**
-- **Nepal Bank Limited**
-- **Nepal Investment Mega Bank** (early support)
-- **Citizens Bank International**
-- **Machhapuchchhre Bank**
-- **Standard Chartered Bank Nepal** (early support)
-- **Nepal SBI Bank**
-- **Prime Commercial Bank**
-
-### 🏛️ Development Banks & Finance Companies (2)
-- **Lumbini Bikas Bank**
-- **Manjushree Finance**
+Templates, sender IDs and what each status means: [docs/BANK_SUPPORT.md → Support chart](docs/BANK_SUPPORT.md#support-chart). The same list is in the app under **Settings → SMS → Supported banks & wallets**.
 
 More Nepali banks coming soon! [Request your bank →](https://github.com/Prarambha369/Hisab-Sathi/issues/new?template=3-bank_support_request.yml)
 

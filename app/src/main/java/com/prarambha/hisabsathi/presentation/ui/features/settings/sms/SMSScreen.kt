@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material3.AlertDialog
@@ -68,6 +70,7 @@ import com.prarambha.hisabsathi.presentation.ui.features.settings.SettingsViewMo
 import com.prarambha.hisabsathi.presentation.ui.icons.Clock
 import com.prarambha.hisabsathi.presentation.ui.icons.Iconax
 import com.prarambha.hisabsathi.presentation.ui.theme.Dimensions
+import com.prarambha.parser.core.bank.BankSupport
 import com.prarambha.hisabsathi.presentation.ui.theme.Spacing
 import com.prarambha.hisabsathi.presentation.ui.theme.blue_dark
 import com.prarambha.hisabsathi.presentation.ui.theme.blue_light
@@ -99,6 +102,7 @@ fun SMSScreen(
 
     var showSmsScanDialog by remember { mutableStateOf(false) }
     var showWalletDialog by remember { mutableStateOf(false) }
+    var showSupportDialog by remember { mutableStateOf(false) }
 
     // Notification access is granted in system settings, so re-check whenever the screen resumes.
     val context = LocalContext.current
@@ -256,6 +260,48 @@ fun SMSScreen(
                         padding = PaddingValues(0.dp)
                     )
 
+                    // Supported banks & wallets (from parser-core's BankSupport)
+                    ListItem(
+                        headline = {
+                            Text(
+                                text = "Supported banks & wallets",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        supporting = {
+                            Text(
+                                text = "${BankSupport.supported.size} institutions, with how well each is tested",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leading = {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(color = blue_light, shape = CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.AccountBalance,
+                                    contentDescription = null,
+                                    tint = blue_dark
+                                )
+                            }
+                        },
+                        trailing = {
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = { showSupportDialog = true },
+                        shape = ListItemPosition.Middle.toShape(),
+                        padding = PaddingValues(0.dp)
+                    )
+
                     // Unrecognized Bank Messages
                     ListItem(
                         headline = {
@@ -317,6 +363,60 @@ fun SMSScreen(
 
                 Spacer(modifier = Modifier.height(Spacing.xl))
             }
+        }
+
+        if (showSupportDialog) {
+            AlertDialog(
+                onDismissRequest = { showSupportDialog = false },
+                title = { Text("Supported banks & wallets") },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 480.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        Text(
+                            BankSupport.Status.entries.joinToString("\n") { "${it.label}: ${it.meaning}" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        BankSupport.entries.forEach { entry ->
+                            Column {
+                                Text(
+                                    entry.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    "${entry.status.label} · ${entry.kind.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = when (entry.status) {
+                                        BankSupport.Status.VERIFIED -> MaterialTheme.colorScheme.primary
+                                        BankSupport.Status.NEEDS_SAMPLE -> MaterialTheme.colorScheme.error
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                if (entry.note.isNotEmpty()) {
+                                    Text(
+                                        entry.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "Bank not listed, or an SMS wasn't read? Report it from Unrecognized Bank Messages.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSupportDialog = false }) { Text("Close") }
+                }
+            )
         }
 
         if (showWalletDialog) {
