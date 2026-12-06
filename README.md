@@ -183,7 +183,10 @@ and captures the app. Never point it at a real phone. To refresh them:
 1. Actions → **Screenshots** → *Run workflow* (optionally name a release tag).
 2. Download the `screenshots` artifact from the run.
 3. Copy the images you want from its `final/` folder into `docs/screenshots/` (resized to
-   540 px wide) and `fastlane/metadata/android/en-US/images/phoneScreenshots/`, and commit.
+   540 px wide) and `fastlane/metadata/android/en-US/images/phoneScreenshots/` (full size), and commit.
+   Current mapping: `01_home` → home / 01_home, `03_transactions` → transactions / 02_transactions,
+   `04_analytics` → analytics / 03_analytics, `05_analytics_categories` → categories / 04_analytics_categories,
+   `07_accounts` → accounts / 05_accounts, `06_settings` → settings / 06_settings, plus `demo.gif`.
 
 ## Tech Stack
 
