@@ -39,7 +39,7 @@ constructor(@ApplicationContext private val context: Context) {
         val SMS_SCAN_ALL_TIME = booleanPreferencesKey("sms_scan_all_time")
         val LAST_SCAN_TIMESTAMP = longPreferencesKey("last_scan_timestamp")
         val LAST_SCAN_PERIOD = intPreferencesKey("last_scan_period")
-        val FULL_RESCAN_PENDING = booleanPreferencesKey("full_rescan_pending")
+        val FULL_RESCAN_REQUEST = longPreferencesKey("full_rescan_request")
         val BASE_CURRENCY = stringPreferencesKey("base_currency")
 
         // Theme preferences
@@ -303,13 +303,26 @@ constructor(@ApplicationContext private val context: Context) {
         }
     }
 
-    /** A full rescan was asked for and hasn't completed yet; scans stay full until one does. */
-    suspend fun isFullRescanPending(): Boolean =
-        context.dataStore.data.map { preferences -> preferences[PreferencesKeys.FULL_RESCAN_PENDING] ?: false }.first()
+    /**
+     * Token of a full rescan that was asked for and hasn't completed (0 = none). Scans stay full
+     * while one is pending; a scan clears only the token it started with, so an older scan that
+     * finishes late can't cancel a newer request.
+     */
+    suspend fun getFullRescanRequest(): Long =
+        context.dataStore.data.map { preferences -> preferences[PreferencesKeys.FULL_RESCAN_REQUEST] ?: 0L }.first()
 
-    suspend fun setFullRescanPending(pending: Boolean) {
+    suspend fun requestFullRescan(token: Long = System.nanoTime().coerceAtLeast(1L)) {
         context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.FULL_RESCAN_PENDING] = pending
+            preferences[PreferencesKeys.FULL_RESCAN_REQUEST] = token
+        }
+    }
+
+    suspend fun completeFullRescan(token: Long) {
+        if (token == 0L) return
+        context.dataStore.edit { preferences ->
+            if (preferences[PreferencesKeys.FULL_RESCAN_REQUEST] == token) {
+                preferences.remove(PreferencesKeys.FULL_RESCAN_REQUEST)
+            }
         }
     }
 

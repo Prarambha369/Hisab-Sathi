@@ -542,7 +542,7 @@ class HomeViewModel @Inject constructor(
         pendingScan = viewModelScope.launch {
             // Saved before the work exists, so even a cancel before the worker starts leaves the
             // full rescan pending for the next scan.
-            if (fullRescan) userPreferencesRepository.setFullRescanPending(true)
+            if (fullRescan) userPreferencesRepository.requestFullRescan()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 OptimizedSmsReaderWorker.WORK_NAME,
                 ExistingWorkPolicy.REPLACE,

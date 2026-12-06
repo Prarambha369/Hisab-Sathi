@@ -95,10 +95,13 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             // Duplicates and transactions the user deleted are skipped through their hash.
             // A cancelled or killed full rescan stays pending, so the next scan reads the whole
             // window again instead of only the last few days.
-            if (inputData.getBoolean(INPUT_FULL_RESCAN, false)) {
-                userPreferencesRepository.setFullRescanPending(true)
+            if (inputData.getBoolean(INPUT_FULL_RESCAN, false) &&
+                userPreferencesRepository.getFullRescanRequest() == 0L
+            ) {
+                userPreferencesRepository.requestFullRescan()
             }
-            val fullRescan = userPreferencesRepository.isFullRescanPending()
+            val fullRescanToken = userPreferencesRepository.getFullRescanRequest()
+            val fullRescan = fullRescanToken != 0L
             val scanMonths = userPreferencesRepository.getSmsScanMonths()
             val window = SmsScanWindow.compute(
                 nowMillis = System.currentTimeMillis(),
@@ -494,7 +497,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             userPreferencesRepository.setLastScanTimestamp(scanStartedAt)
             if (window.isFull) {
                 userPreferencesRepository.setLastScanPeriod(scanMonths)
-                userPreferencesRepository.setFullRescanPending(false)
+                userPreferencesRepository.completeFullRescan(fullRescanToken)
             }
 
             // Clean up old unrecognized SMS entries
