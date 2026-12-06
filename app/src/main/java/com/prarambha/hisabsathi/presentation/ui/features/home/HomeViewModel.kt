@@ -533,10 +533,13 @@ class HomeViewModel @Inject constructor(
             .addTag(OptimizedSmsReaderWorker.WORK_NAME)
             .build()
 
-        // Update UI to show scanning
+        // Show only this run's progress: drop the previous run's WorkInfo until the new one arrives.
+        currentScanId = workRequest.id
+        _smsScanWorkInfo.value = null
         _uiState.value = _uiState.value.copy(isScanning = true)
 
-        viewModelScope.launch {
+        pendingScan?.cancel()
+        pendingScan = viewModelScope.launch {
             // Saved before the work exists, so even a cancel before the worker starts leaves the
             // full rescan pending for the next scan.
             if (fullRescan) userPreferencesRepository.setFullRescanPending(true)
@@ -551,12 +554,17 @@ class HomeViewModel @Inject constructor(
         observeWorkProgress()
     }
 
+    private var currentScanId: java.util.UUID? = null
+    private var pendingScan: kotlinx.coroutines.Job? = null
+    private var observingWork = false
+
     private fun observeWorkProgress() {
+        if (observingWork) return
+        observingWork = true
         val workManager = WorkManager.getInstance(context)
 
-        // Use getWorkInfosById for more direct observation
         workManager.getWorkInfosByTagLiveData(OptimizedSmsReaderWorker.WORK_NAME).observeForever { workInfos ->
-            val currentWork = workInfos.firstOrNull { it.tags.contains(OptimizedSmsReaderWorker.WORK_NAME) }
+            val currentWork = workInfos.firstOrNull { it.id == currentScanId }
             if (currentWork != null) {
                 _smsScanWorkInfo.value = currentWork
 
@@ -578,6 +586,10 @@ class HomeViewModel @Inject constructor(
     }
 
     fun cancelSmsScan() {
+        // Also stop a scan that is still being queued (its pending-flag write may not be done yet).
+        pendingScan?.cancel()
+        pendingScan = null
+        currentScanId = null
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork(OptimizedSmsReaderWorker.WORK_NAME)
         _uiState.value = _uiState.value.copy(isScanning = false)
