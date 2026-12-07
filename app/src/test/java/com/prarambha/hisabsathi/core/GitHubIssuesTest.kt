@@ -57,7 +57,7 @@ class GitHubIssuesTest {
 
     @Test
     fun `unknown institutions fall back to the Other option`() {
-        val p = params(GitHubIssues.smsParsingUrl("KBL_ALERT", "x", institution = "Kumari Bank"))
+        val p = params(GitHubIssues.smsParsingUrl("GBBL_ALERT", "x", institution = "Garima Bikas Bank"))
         assertEquals("Another bank or wallet (write it below)", p["institution"])
         // Several names start with "Nepal": the full name must win.
         val sbi = params(GitHubIssues.smsParsingUrl("NSBI_ALERT", "x", institution = "Nepal SBI Bank"))
