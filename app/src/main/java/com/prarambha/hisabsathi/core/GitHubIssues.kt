@@ -40,7 +40,14 @@ object GitHubIssues {
         "Prime Commercial Bank",
         "Lumbini Bikas Bank",
         "Manjushree Finance",
-        "Rastriya Banijya Bank"
+        "Rastriya Banijya Bank",
+        "Kumari Bank",
+        "Sanima Bank",
+        "Agricultural Development Bank",
+        "Muktinath Bikas Bank",
+        "Prabhu Pay",
+        "Namaste Pay",
+        "CellPay"
     )
     /** For the test that checks the issue form lists every one. */
     internal val formInstitutions: List<String> get() = FORM_INSTITUTIONS

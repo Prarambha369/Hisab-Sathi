@@ -53,6 +53,9 @@ object BankSupport {
             ),
             "Covers IME Pay (merged into Khalti in 2025); most payments come as app notifications",
         ),
+        Entry("Prabhu Pay", Kind.WALLET, Status.NEEDS_SAMPLE, "unknown", emptyList(), NS),
+        Entry("Namaste Pay", Kind.WALLET, Status.NEEDS_SAMPLE, "unknown", emptyList(), NS),
+        Entry("CellPay", Kind.WALLET, Status.NEEDS_SAMPLE, "unknown", emptyList(), NS),
         // Commercial banks
         Entry(
             "Nabil Bank", Kind.COMMERCIAL_BANK, Status.GENERIC, "NABIL_ALERT, NABIL",
@@ -135,11 +138,19 @@ object BankSupport {
             listOf("Dear Customer, NPR <amt> is withdrawn from|deposited in A/C XXX#<n> on <date> <time>. Rmk: <remarks>. Good Baln: NPR <bal>"),
         ),
         Entry(
+            "Kumari Bank", Kind.COMMERCIAL_BANK, Status.PARTIAL, "contains KUMARI, or KBL_ (unconfirmed)",
+            listOf("A/C <acct> Credited|Debited by NPR <amt> on <dd/mm/yyyy> <time>, <counterparty> Kumari Bank"),
+            "One real credit seen (r/technepal); sender ID unconfirmed",
+        ),
+        Entry(
             "Rastriya Banijya Bank", Kind.COMMERCIAL_BANK, Status.NEEDS_SAMPLE, "RBB_ALERT (expected)",
             emptyList(),
             "No public sample yet; its SMS are kept under Unrecognized Bank Messages for reporting",
         ),
+        Entry("Sanima Bank", Kind.COMMERCIAL_BANK, Status.NEEDS_SAMPLE, "unknown", emptyList(), NS),
+        Entry("Agricultural Development Bank", Kind.COMMERCIAL_BANK, Status.NEEDS_SAMPLE, "unknown", emptyList(), NS),
         // Development banks and finance companies
+        Entry("Muktinath Bikas Bank", Kind.DEVELOPMENT_BANK, Status.NEEDS_SAMPLE, "unknown", emptyList(), NS),
         Entry(
             "Lumbini Bikas Bank", Kind.DEVELOPMENT_BANK, Status.VERIFIED, "LBBL_SMART",
             listOf("Dear Customer, NPR <amt> has been withdrawn from|deposited in your A/C <acct> on <date> <time>. Remarks: <remarks>;<txn id>"),
@@ -150,6 +161,8 @@ object BankSupport {
             "Only a debit has been seen",
         ),
     )
+
+    private const val NS = "No public sample found yet (searched the web, GitHub and the Reddit archive); please report one from Unrecognized Bank Messages"
 
     val supported: List<Entry> get() = entries.filter { it.isSupported }
 }
