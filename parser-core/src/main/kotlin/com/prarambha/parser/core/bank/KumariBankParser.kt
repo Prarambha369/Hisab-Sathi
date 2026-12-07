@@ -35,10 +35,15 @@ class KumariBankParser : BankParser() {
 
     override fun extractAmount(message: String): BigDecimal? = NepaliSms.amount(message)
 
-    override fun extractTransactionType(message: String): TransactionType? = when {
-        Regex("""\bDebited\s+by""", RegexOption.IGNORE_CASE).containsMatchIn(message) -> TransactionType.EXPENSE
-        Regex("""\bCredited\s+by""", RegexOption.IGNORE_CASE).containsMatchIn(message) -> TransactionType.INCOME
-        else -> null
+    /** Direction from the alert's own clause, so words in the remarks can't flip it. */
+    override fun extractTransactionType(message: String): TransactionType? {
+        val clause = alert.find(message)?.groupValues?.get(2)
+            ?: Regex("""\b(Credited|Debited)\s+by\s+NPR""", RegexOption.IGNORE_CASE).find(message)?.groupValues?.get(1)
+        return when (clause?.lowercase()) {
+            "debited" -> TransactionType.EXPENSE
+            "credited" -> TransactionType.INCOME
+            else -> null
+        }
     }
 
     override fun extractAccountLast4(message: String): String? =

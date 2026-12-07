@@ -29,6 +29,16 @@ class PublicSampleParsersTest {
                 )
             ),
             ParserTestCase(
+                name = "Remarks mentioning a debit don't flip a credit",
+                // Same alert shape as the real sample; only the remarks differ.
+                message = "A/C 0#1234 Credited by NPR 500.00 on 12/02/2024 12:33:21, Refund of amount Debited by NPR 500 Kumari Bank",
+                sender = "KUMARI_ALERT",
+                expected = ExpectedTransaction(
+                    amount = BigDecimal("500.00"), currency = "NPR", type = TransactionType.INCOME,
+                    merchant = "Refund of amount Debited by NPR 500", accountLast4 = "1234"
+                )
+            ),
+            ParserTestCase(
                 name = "OTP is not a transaction",
                 message = "Your Kumari Bank OTP is 123456. Do not share it with anyone.",
                 sender = "KUMARI_ALERT",
