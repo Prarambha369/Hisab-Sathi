@@ -159,13 +159,15 @@ interface TransactionDao {
     fun getCurrenciesForPeriod(startDate: LocalDateTime, endDate: LocalDateTime): Flow<List<String>>
 
     // Soft delete methods
-    @Query("UPDATE transactions SET is_deleted = 1 WHERE id = :transactionId")
+    // updated_at records when the row was deleted (local ISO time, as the converter writes it),
+    // so the purge leaves recent deletions alone while Undo can still restore them.
+    @Query("UPDATE transactions SET is_deleted = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime') WHERE id = :transactionId")
     suspend fun softDeleteTransaction(transactionId: Long)
 
     @Query("UPDATE transactions SET is_deleted = 1 WHERE transaction_hash = :transactionHash")
     suspend fun softDeleteByHash(transactionHash: String)
 
-    @Query("UPDATE transactions SET is_deleted = 1 WHERE id IN (:transactionIds)")
+    @Query("UPDATE transactions SET is_deleted = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime') WHERE id IN (:transactionIds)")
     suspend fun softDeleteTransactions(transactionIds: List<Long>)
 
     @Query("UPDATE transactions SET is_deleted = 0 WHERE id IN (:transactionIds)")
@@ -214,6 +216,21 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id IN (:transactionIds)")
     suspend fun deleteTransactionsByIds(transactionIds: List<Long>)
+
+    /**
+     * Drops deleted rows (and their hashes) older than the cutoff. Returns how many. Rows from
+     * an SMS are aged by the SMS time, which the user can't edit; others by their date. Rows
+     * deleted after [deletedBefore] stay, so a pending Undo still finds its row.
+     */
+    @Query(
+        """
+        DELETE FROM transactions WHERE is_deleted = 1 AND updated_at < :deletedBefore AND CASE
+            WHEN sms_timestamp IS NOT NULL THEN sms_timestamp < :cutoffMillis
+            ELSE date_time < :cutoff
+        END
+        """
+    )
+    suspend fun purgeDeletedBefore(cutoff: LocalDateTime, cutoffMillis: Long, deletedBefore: LocalDateTime): Int
 
     // Method to check if transaction exists by hash (including deleted)
     @Query("SELECT * FROM transactions WHERE transaction_hash = :transactionHash LIMIT 1")
