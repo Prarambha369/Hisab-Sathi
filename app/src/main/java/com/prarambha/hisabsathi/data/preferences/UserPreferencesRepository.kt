@@ -40,6 +40,7 @@ constructor(@ApplicationContext private val context: Context) {
         val LAST_SCAN_TIMESTAMP = longPreferencesKey("last_scan_timestamp")
         val LAST_SCAN_PERIOD = intPreferencesKey("last_scan_period")
         val FULL_RESCAN_REQUEST = longPreferencesKey("full_rescan_request")
+        val LAST_SCANNED_SMS_ID = longPreferencesKey("last_scanned_sms_id")
         val BASE_CURRENCY = stringPreferencesKey("base_currency")
 
         // Theme preferences
@@ -323,6 +324,16 @@ constructor(@ApplicationContext private val context: Context) {
             if (preferences[PreferencesKeys.FULL_RESCAN_REQUEST] == token) {
                 preferences.remove(PreferencesKeys.FULL_RESCAN_REQUEST)
             }
+        }
+    }
+
+    /** Highest SMS inbox `_id` read by a completed scan; see `SmsScanWindow`. */
+    suspend fun getLastScannedSmsId(): Long? =
+        context.dataStore.data.map { preferences -> preferences[PreferencesKeys.LAST_SCANNED_SMS_ID] }.first()
+
+    suspend fun setLastScannedSmsId(id: Long) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LAST_SCANNED_SMS_ID] = id
         }
     }
 

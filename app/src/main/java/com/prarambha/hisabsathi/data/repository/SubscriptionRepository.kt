@@ -178,6 +178,9 @@ class SubscriptionRepository @Inject constructor(
         chargeDate: LocalDate = LocalDate.now()
     ) {
         val nextDate = chargeDate.plusDays(30)
+        // An older charge (read late by a scan) must not move the due date earlier.
+        val current = subscriptionDao.getSubscriptionById(subscriptionId)?.nextPaymentDate
+        if (current != null && !nextDate.isAfter(current)) return
         subscriptionDao.updateNextPaymentDate(subscriptionId, nextDate)
     }
 

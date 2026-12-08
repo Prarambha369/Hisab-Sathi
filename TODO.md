@@ -25,7 +25,7 @@ Full list with priorities: `docs/BANK_SUPPORT.md` → "Roadmap: every Nepali mon
 - [x] Full rescan option in Settings → SMS: re-reads the scan window without deleting anything (saved and deleted transactions are skipped by hash), shows progress, cancel is safe (the scan marker only moves after a complete scan)
 
 ## Smart SMS Scanning
-- [ ] Test with week-old unscanned messages (workers do first scan ≈ 3 months, then incremental last-3-day scans)
+- [x] Test with week-old unscanned messages (`SmsScanWindowTest`). Gap fixed: an SMS dated more than 3 days back that reaches the inbox after the last scan (restored from a backup, delivered late) is now read too, via the highest SMS row ID already scanned
 
 ## AI
 - [ ] BYOK (bring-your-own-key) as an alternative to the on-device MediaPipe model
