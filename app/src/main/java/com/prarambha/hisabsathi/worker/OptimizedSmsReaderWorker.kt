@@ -513,9 +513,11 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             // can't make it loop.
             if (saveFailures == 0) {
                 userPreferencesRepository.setLastScanTimestamp(scanStartedAt)
-                messages.maxOfOrNull { it.id }?.let { maxRead ->
-                    userPreferencesRepository.setLastScannedSmsId(maxOf(maxRead, lastScannedSmsId ?: 0L))
-                }
+                // Written even after an empty scan, so a marker discarded above (inbox rebuilt)
+                // doesn't come back on the next run.
+                userPreferencesRepository.setLastScannedSmsId(
+                    maxOf(messages.maxOfOrNull { it.id } ?: 0L, lastScannedSmsId ?: 0L)
+                )
                 if (window.isFull) {
                     userPreferencesRepository.setLastScanPeriod(scanMonths)
                     userPreferencesRepository.completeFullRescan(fullRescanToken)

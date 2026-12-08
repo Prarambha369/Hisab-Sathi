@@ -152,7 +152,10 @@ class CardRepository @Inject constructor(
             - Previous balance: ${card?.lastBalance}
         """.trimIndent())
         
-        if (card != null) {
+        if (card != null && card.lastBalanceDate?.isAfter(date) == true) {
+            // An older SMS (read late by a scan) must not replace a newer balance.
+            if (BuildConfig.DEBUG) android.util.Log.d("CardRepository", "Kept newer balance for card $cardId")
+        } else if (card != null) {
             val updatedCard = card.copy(
                 lastBalance = balance,
                 lastBalanceSource = source?.take(200),  // Limit source length
