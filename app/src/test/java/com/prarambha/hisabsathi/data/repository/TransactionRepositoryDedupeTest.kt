@@ -41,16 +41,18 @@ class TransactionRepositoryDedupeTest {
     ) { _, method, args ->
         when (method.name) {
             "getTransactionByHash" -> rows.firstOrNull { it.transactionHash == args[0] }
-            // Unique index on transaction_hash with OnConflictStrategy.IGNORE.
-            "insertTransaction" -> {
+            // Mirrors the DAO's @Transaction default method; the insert keeps the unique
+            // index on transaction_hash with OnConflictStrategy.IGNORE.
+            "insertSmsTransaction" -> {
                 val row = args[0] as TransactionEntity
-                if (rows.any { it.transactionHash == row.transactionHash }) -1L
-                else { rows += row.copy(id = rows.size + 1L); rows.size.toLong() }
+                val hash = SmsIdentity.hashToSave(row, rows.firstOrNull { it.transactionHash == row.transactionHash })
+                if (hash == null || rows.any { it.transactionHash == hash }) -1L
+                else { rows += row.copy(id = rows.size + 1L, transactionHash = hash); rows.size.toLong() }
             }
             "getTransactionBySms" -> rows.firstOrNull {
                 it.smsSender == args[0] && it.smsBody == args[1] &&
-                    (it.smsTimestamp == args[2] ||
-                        (it.smsTimestamp == null && it.dateTime.toLocalDate().toString() == args[3]))
+                    (it.smsTimestamp?.let { t -> t in (args[2] as Long)..(args[3] as Long) } == true ||
+                        (it.smsTimestamp == null && it.dateTime.toLocalDate().toString() == args[4]))
             }
             else -> error("unexpected ${method.name}")
         }
@@ -140,5 +142,27 @@ class TransactionRepositoryDedupeTest {
         assertTrue(repo.insertSmsTransaction(walletLoad(evening)) > 0)
         assertTrue(repo.findExistingForSms(walletLoad(morning), "legacy")!!.isDeleted)
         assertEquals(false, repo.findExistingForSms(walletLoad(evening), "legacy")!!.isDeleted)
+    }
+
+    @Test
+    fun `a scan finds the row the receiver saved although the two record slightly different times`() = runBlocking {
+        // The receiver records the service-centre time; a phone without DATE_SENT gives the scan
+        // the receive time, a few seconds later.
+        val rows = mutableListOf<TransactionEntity>()
+        val repo = TransactionRepository(dao(rows))
+        assertTrue(repo.insertSmsTransaction(walletLoad(morning)) > 0)
+        rows[0] = rows[0].copy(isDeleted = true)
+        val scanned = walletLoad(morning.plusSeconds(20))
+        assertTrue(repo.findExistingForSms(scanned, "legacy")!!.isDeleted)
+        // Saved by both at once: the second insert sees the first and saves nothing.
+        assertEquals(-1L, repo.insertSmsTransaction(scanned))
+        assertEquals(1, rows.size)
+    }
+
+    @Test
+    fun `a parser change still finds the row the receiver saved a few seconds apart`() = runBlocking {
+        val stored = row("old-hash", deleted = true, date = smsTime, smsTimestamp = millis(smsTime))
+        val scanned = row("new-hash", deleted = false, date = smsTime, smsTimestamp = millis(smsTime.plusSeconds(30)))
+        assertTrue(TransactionRepository(dao(stored)).findExistingForSms(scanned, "legacy")!!.isDeleted)
     }
 }

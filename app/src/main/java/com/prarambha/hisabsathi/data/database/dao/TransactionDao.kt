@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.data.database.dao
 
+import com.prarambha.hisabsathi.data.repository.SmsIdentity
 import androidx.room.*
 import com.prarambha.hisabsathi.data.database.entity.TransactionEntity
 import com.prarambha.hisabsathi.data.database.entity.TransactionType
@@ -175,6 +176,18 @@ interface TransactionDao {
      * leaves the whole selection as it was. IDs go in [batches] because Android 8 ships
      * SQLite 3.18, which allows at most 999 bound variables per statement.
      */
+    /**
+     * Saves a transaction parsed from an SMS, deciding its hash in the same database
+     * transaction so the receiver and a scan saving the same SMS at once can't both insert it.
+     * Returns -1 when the row holding the hash is this same SMS.
+     */
+    @Transaction
+    suspend fun insertSmsTransaction(transaction: TransactionEntity): Long {
+        val hash = SmsIdentity.hashToSave(transaction, getTransactionByHash(transaction.transactionHash))
+            ?: return -1L
+        return insertTransaction(transaction.copy(transactionHash = hash))
+    }
+
     @Transaction
     suspend fun setDeletedInBatches(batches: List<List<Long>>, deleted: Boolean) {
         batches.forEach { batch ->
@@ -196,7 +209,8 @@ interface TransactionDao {
 
     /**
      * A row (deleted or not) created from this exact SMS, whatever the parser made of it and
-     * whatever date the user later gave it: same sender, body and original SMS time. Some
+     * whatever date the user later gave it: same sender, body and original SMS time (within
+     * [SmsIdentity.SAME_SMS_WINDOW_MS], passed as a range). Some
      * wallets send the same text for every payment, so the body alone isn't enough.
      * Rows saved before `sms_timestamp` existed are matched by the day of their date instead.
      */
@@ -204,7 +218,7 @@ interface TransactionDao {
         """
         SELECT * FROM transactions
         WHERE sms_sender = :sender AND sms_body = :body
-        AND (sms_timestamp = :smsTimestamp
+        AND (sms_timestamp BETWEEN :fromSmsTimestamp AND :toSmsTimestamp
              OR (sms_timestamp IS NULL AND substr(date_time, 1, 10) = :day))
         LIMIT 1
         """
@@ -212,7 +226,8 @@ interface TransactionDao {
     suspend fun getTransactionBySms(
         sender: String,
         body: String,
-        smsTimestamp: Long,
+        fromSmsTimestamp: Long,
+        toSmsTimestamp: Long,
         /** `yyyy-MM-dd`; old rows store the date with a `T` or a space before the time. */
         day: String
     ): TransactionEntity?

@@ -82,6 +82,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             Telephony.Sms._ID,
             Telephony.Sms.ADDRESS,
             Telephony.Sms.DATE,
+            Telephony.Sms.DATE_SENT,
             Telephony.Sms.BODY,
             Telephony.Sms.TYPE
         )
@@ -193,8 +194,10 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                             ID: ${parsedTransaction.generateTransactionId()}
                         """.trimIndent())
 
-                        // Convert to entity and save
+                        // Convert to entity and save. The SMS identity uses the service-centre
+                        // time, as the receiver does, so both paths recognise each other's rows.
                         val entity = parsedTransaction.toEntity()
+                            .copy(smsTimestamp = sms.sentAt.takeIf { it > 0 } ?: sms.timestamp)
 
                         // Check if this transaction was previously deleted by the user or already exists
                         val existingTransaction = transactionRepository.findExistingForSms(entity, parsedTransaction.generateLegacyTransactionId())
@@ -582,6 +585,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 val idIndex = it.getColumnIndexOrThrow(Telephony.Sms._ID)
                 val addressIndex = it.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
                 val dateIndex = it.getColumnIndexOrThrow(Telephony.Sms.DATE)
+                val dateSentIndex = it.getColumnIndex(Telephony.Sms.DATE_SENT)
                 val bodyIndex = it.getColumnIndexOrThrow(Telephony.Sms.BODY)
                 val typeIndex = it.getColumnIndexOrThrow(Telephony.Sms.TYPE)
 
@@ -590,6 +594,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                         id = it.getLong(idIndex),
                         sender = it.getString(addressIndex) ?: "",
                         timestamp = it.getLong(dateIndex),
+                        sentAt = if (dateSentIndex >= 0) it.getLong(dateSentIndex) else 0L,
                         body = it.getString(bodyIndex) ?: "",
                         type = it.getInt(typeIndex)
                     )
@@ -615,6 +620,8 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
         val id: Long,
         val sender: String,
         val timestamp: Long,
+        /** Service-centre time (`DATE_SENT`), what the SMS receiver records; 0 when the phone doesn't store it. */
+        val sentAt: Long,
         val body: String,
         val type: Int
     )

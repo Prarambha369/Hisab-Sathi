@@ -131,20 +131,12 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
     /**
      * Saves a transaction parsed from an SMS that [findExistingForSms] didn't find. The hash
      * covers the day, not the time, so a wallet that sends the same text twice in one day gives
-     * both payments the same hash; the second one is then saved under [smsHash] instead of being
-     * dropped by the unique index.
+     * both payments the same hash; the second one is then saved under
+     * [SmsIdentity.suffixedHash] instead of being dropped by the unique index. Returns -1 when
+     * the same SMS was saved meanwhile (by the receiver during a scan, for example).
      */
-    suspend fun insertSmsTransaction(transaction: TransactionEntity): Long {
-        val smsTimestamp = transaction.smsTimestamp
-        val toSave = if (smsTimestamp != null &&
-            transactionDao.getTransactionByHash(transaction.transactionHash) != null
-        ) {
-            transaction.copy(transactionHash = smsHash(transaction.transactionHash, smsTimestamp))
-        } else {
-            transaction
-        }
-        return transactionDao.insertTransaction(toSave)
-    }
+    suspend fun insertSmsTransaction(transaction: TransactionEntity): Long =
+        transactionDao.insertSmsTransaction(transaction)
 
     /**
      * The stored row for an SMS-parsed transaction, deleted ones included, so scans neither
@@ -152,15 +144,14 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
      * then the same SMS (sender, body and original SMS time): a parser update can change the
      * parsed fields that go into the hash, and the user can edit the date, but neither changes
      * the SMS itself. Two wallet payments with identical text still differ by their SMS time:
-     * a hash match whose row has a different SMS time is another payment, which
-     * [insertSmsTransaction] saved under [smsHash].
+     * a hash match whose row has another SMS time is another payment, which
+     * [insertSmsTransaction] saved under [SmsIdentity.suffixedHash].
      */
     suspend fun findExistingForSms(entity: TransactionEntity, legacyHash: String): TransactionEntity? {
         val smsTimestamp = entity.smsTimestamp
-        fun TransactionEntity.sameSms() =
-            smsTimestamp == null || this.smsTimestamp == null || this.smsTimestamp == smsTimestamp
+        fun TransactionEntity.sameSms() = SmsIdentity.sameSms(this.smsTimestamp, smsTimestamp)
         return transactionDao.getTransactionByHash(entity.transactionHash)?.takeIf { it.sameSms() }
-            ?: smsTimestamp?.let { transactionDao.getTransactionByHash(smsHash(entity.transactionHash, it)) }
+            ?: smsTimestamp?.let { transactionDao.getTransactionByHash(SmsIdentity.suffixedHash(entity.transactionHash, it)) }
             ?: transactionDao.getTransactionByHash(legacyHash)?.takeIf { it.sameSms() }
             ?: run {
                 val sender = entity.smsSender
@@ -168,7 +159,10 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
                 val smsTimestamp = entity.smsTimestamp
                 if (sender.isNullOrEmpty() || body.isNullOrEmpty() || smsTimestamp == null) null
                 else transactionDao.getTransactionBySms(
-                    sender, body, smsTimestamp, entity.dateTime.toLocalDate().toString()
+                    sender, body,
+                    smsTimestamp - SmsIdentity.SAME_SMS_WINDOW_MS,
+                    smsTimestamp + SmsIdentity.SAME_SMS_WINDOW_MS,
+                    entity.dateTime.toLocalDate().toString()
                 )
             }
     }
@@ -424,9 +418,6 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
          * so `IN (:ids)` lists are split. "Select all" on a long history easily passes 999.
          */
         const val SQLITE_ID_BATCH = 500
-
-        /** Hash for a second SMS whose day-based hash is already taken by another message. */
-        fun smsHash(hash: String, smsTimestamp: Long) = "$hash-$smsTimestamp"
 
         fun sqliteBatches(ids: Collection<Long>): List<List<Long>> =
             ids.distinct().chunked(SQLITE_ID_BATCH)
