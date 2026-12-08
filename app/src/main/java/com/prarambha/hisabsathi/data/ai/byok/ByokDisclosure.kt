@@ -11,12 +11,12 @@ object ByokDisclosure {
         Hisab Sathi normally answers with an AI model that runs on your phone. With your own API key, chat questions go to ${config.provider.label} at ${config.host} instead, using your key and your account with them.
 
         Sent with every chat message:
-        • Your question and the earlier messages in this chat
-        • A spending summary: this month's income and spending, top categories, top shops and services, how much your subscriptions cost, and recent amounts by category and day
+        • Your question and the earlier messages in this chat, including answers the on-device model gave before (clear the chat first if they mention people)
+        • A spending summary: this month's income and spending, top categories, how much your subscriptions cost, and recent amounts by category and day
 
         Never sent from your saved data:
         • SMS text, account or card numbers, balances, or phone numbers
-        • Names of people you paid or who paid you (transfers and unrecognised names are left out)
+        • Names of shops, people you paid or people who paid you
         • Bill photos and anything outside the chat
 
         What you type is sent as you wrote it, with long numbers such as phone and card numbers masked. Leave out names or details you don't want to share.

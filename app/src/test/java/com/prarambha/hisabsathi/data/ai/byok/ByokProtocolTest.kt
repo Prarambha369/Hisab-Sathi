@@ -87,6 +87,8 @@ class ByokProtocolTest {
         assertEquals("Call •••", ByokProtocol.redact("Call 984-123-4567"))
         assertEquals("Card •••", ByokProtocol.redact("Card 4111-1111-1111-1111"))
         assertEquals("On 2026-12-05 paid NPR 1,200", ByokProtocol.redact("On 2026-12-05 paid NPR 1,200"))
+        assertEquals("2026-12-05 13:30", ByokProtocol.redact("2026-12-05 13:30"))
+        assertEquals("2026-12-05 1,200", ByokProtocol.redact("2026-12-05 1,200"))
     }
 
     @Test

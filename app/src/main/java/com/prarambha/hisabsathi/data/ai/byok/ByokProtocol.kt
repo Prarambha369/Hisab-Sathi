@@ -127,8 +127,8 @@ object ByokProtocol {
     }
 
     /** 7+ digits in a row, optionally split by single spaces or dashes (984-123-4567, 4111-1111-...). */
-    private val LONG_NUMBER = Regex("""\d(?:[ -]?\d){6,}""")
-    private val ISO_DATE = Regex("""\d{4}-\d{1,2}-\d{1,2}""")
+    // ISO dates are tried first at each position, so "2026-12-05 13:30" keeps its date and time.
+    private val LONG_NUMBER = Regex("""(\d{4}-\d{1,2}-\d{1,2}(?!\d))|\d(?:[ -]?\d){6,}""")
 
     /**
      * Masks phone, account and card numbers, written plainly or with spaces or dashes (for
@@ -136,7 +136,7 @@ object ByokProtocol {
      * like 1,23,456.00 and dates such as 2026-12-05 stay readable.
      */
     fun redact(text: String): String =
-        LONG_NUMBER.replace(text) { m -> if (ISO_DATE.matches(m.value)) m.value else "•••" }
+        LONG_NUMBER.replace(text) { m -> if (m.groupValues[1].isNotEmpty()) m.value else "•••" }
 
     /**
      * Whether this stream line is the provider's end-of-reply event: `[DONE]` or a finish reason

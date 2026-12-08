@@ -2,41 +2,20 @@ package com.prarambha.hisabsathi.data.ai.byok
 
 import com.prarambha.hisabsathi.data.database.entity.TransactionType
 import com.prarambha.hisabsathi.data.model.ChatContext
-import com.prarambha.hisabsathi.presentation.common.icons.CategoryMapping
 import java.math.BigDecimal
 import java.math.RoundingMode
 
 /**
  * The system prompt sent to a cloud provider. Narrower than the on-device prompt: it carries the
- * month's totals, top categories, subscriptions and top merchants, but no payee names, no
- * transfer counterparties and no account details. Recent spending is listed by category, amount
- * and day only. Everything passes through [ByokProtocol.redact].
- *
- * A merchant is listed only when it was an expense in a real category (not Miscellaneous,
- * Others or a transfer) and its name matches a known Nepali business in [CategoryMapping]. A
- * name the app doesn't recognise (which could be a person saved under Groceries) is left out.
+ * month's totals, top categories, subscription count and cost, and recent amounts by category
+ * and day. It sends no merchant, payee or transfer names (a saved name can't be told apart from
+ * a person's reliably) and no account details. Everything passes through [ByokProtocol.redact].
  */
 object ByokContext {
-    private val NOT_A_BUSINESS = setOf(
-        "miscellaneous", "others", "other", "uncategorized", "transfer", "transfers", "money transfer",
-        "fund transfer", "income", "salary",
-    )
-    private const val UNKNOWN = "unknown merchant"
-    /** What [CategoryMapping.getCategory] returns for a name it doesn't recognise. */
-    private const val UNRECOGNISED = "Miscellaneous"
-    const val TOP_MERCHANTS = 5
     const val RECENT_ITEMS = 10
 
     fun systemPrompt(context: ChatContext): String {
         val m = context.monthSummary
-        val merchants = context.recentTransactions
-            .filter { it.transactionType == TransactionType.EXPENSE }
-            .filter { it.category.lowercase() !in NOT_A_BUSINESS && it.merchantName.lowercase() != UNKNOWN }
-            .filter { CategoryMapping.getCategory(it.merchantName) != UNRECOGNISED }
-            .groupBy { it.merchantName.trim() }
-            .mapValues { (_, list) -> list.sumOf { it.amount } }
-            .entries.sortedByDescending { it.value }
-            .take(TOP_MERCHANTS)
         val subsTotal = context.activeSubscriptions.sumOf { it.amount }
         val recent = context.recentTransactions
             .filter { it.transactionType == TransactionType.EXPENSE || it.transactionType == TransactionType.INCOME }
@@ -51,10 +30,6 @@ object ByokContext {
             if (context.topCategories.isNotEmpty()) {
                 appendLine("Top categories:")
                 context.topCategories.forEach { appendLine("- ${it.category}: ${npr(it.amount)} (${it.percentage.toInt()}%)") }
-            }
-            if (merchants.isNotEmpty()) {
-                appendLine("Top merchants (last 14 days):")
-                merchants.forEach { (name, total) -> appendLine("- $name: ${npr(total)}") }
             }
             if (context.activeSubscriptions.isNotEmpty()) {
                 appendLine("Subscriptions: ${context.activeSubscriptions.size}, ${npr(subsTotal)} a month")

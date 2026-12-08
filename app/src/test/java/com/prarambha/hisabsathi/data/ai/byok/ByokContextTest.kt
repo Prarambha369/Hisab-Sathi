@@ -40,17 +40,16 @@ class ByokContextTest {
     private val prompt = ByokContext.systemPrompt(context)
 
     @Test
-    fun `totals categories and business merchants are included`() {
+    fun `totals and categories are included`() {
         assertTrue(prompt, prompt.contains("NPR 1,23,456 spent, NPR 85,000 income"))
         assertTrue(prompt.contains("- Groceries: NPR 11,100 (28%)"))
-        assertTrue(prompt.contains("- Bhatbhateni Supermarket: NPR 4,000"))
         assertTrue(prompt.contains("Subscriptions: 1, NPR 1,500 a month"))
         assertTrue(prompt.contains("today: Salary +NPR 85,000"))
     }
 
     @Test
     fun `no payee names, transfer counterparties or phone numbers`() {
-        listOf("Ram", "Sita", "Gita", "Hari", "Unknown Merchant", "9841234567", "Salary Mangsir").forEach {
+        listOf("Bhatbhateni", "Ram", "Sita", "Gita", "Hari", "Unknown Merchant", "9841234567", "Salary Mangsir").forEach {
             assertFalse("prompt leaks $it:\n$prompt", prompt.contains(it))
         }
     }

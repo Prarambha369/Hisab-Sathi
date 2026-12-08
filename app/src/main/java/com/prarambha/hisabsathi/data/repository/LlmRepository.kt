@@ -199,8 +199,6 @@ class LlmRepository @Inject constructor(
      */
     private fun sendMessageStreamCloud(userMessage: String): Flow<String> = flow {
         val state = byokSettings.state.value
-        val apiKey = byokKeyStore.load()
-            ?: throw Exception("Your API key couldn't be read. Enter it again in Settings → AI Models.")
 
         val history = chatDao.getAllMessagesForContext()
             .filter { !it.isSystemPrompt }
@@ -213,7 +211,10 @@ class LlmRepository @Inject constructor(
             add(ChatTurn(ChatRole.USER, ByokProtocol.redact(userMessage)))
         }
 
+        // Saved before anything can fail, so the question isn't lost if the key can't be read.
         chatDao.insertMessage(ChatMessage(message = userMessage, isUser = true))
+        val apiKey = byokKeyStore.load()
+            ?: throw Exception("Your API key couldn't be read. Enter it again in Settings → AI Models.")
         val response = StringBuilder()
         byokClient.stream(state.config, apiKey, turns).collect { part ->
             response.append(part)

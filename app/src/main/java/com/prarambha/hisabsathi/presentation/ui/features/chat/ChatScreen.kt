@@ -192,7 +192,8 @@ fun ChatScreen(
                 },
                 extraInfoCard = {
                     // Developer info card
-                    if(isDeveloperMode && messages.isNotEmpty()) {
+                    // Local model figures only; cloud chat uses its own prompt and the last messages.
+                    if(isDeveloperMode && messages.isNotEmpty() && !cloud.active) {
                         DeveloperInfoCard(
                             chatStats = chatStats,
                             modifier = Modifier.padding(end =Spacing.md)
