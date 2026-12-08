@@ -519,13 +519,13 @@ class HomeViewModel @Inject constructor(
 
     /**
      * Scans SMS messages for transactions.
-     * @param forceResync If true, performs a full resync from scratch, reprocessing all SMS messages.
-     *                    This is useful when bank parsers have been updated and old transactions need to be re-parsed.
-     *                    If false (default), performs an incremental scan for new messages only.
+     * @param fullRescan If true, re-reads the whole scan window without deleting anything: saved and
+     *                   user-deleted transactions are skipped by their hash, missed ones are added.
+     *                   Useful after a parser update. If false (default), scans incrementally.
      */
-    fun scanSmsMessages(forceResync: Boolean = false) {
+    fun scanSmsMessages(fullRescan: Boolean = false) {
         val inputData = workDataOf(
-            OptimizedSmsReaderWorker.INPUT_FORCE_RESYNC to forceResync
+            OptimizedSmsReaderWorker.INPUT_FULL_RESCAN to fullRescan
         )
 
         val workRequest = OneTimeWorkRequestBuilder<OptimizedSmsReaderWorker>()
@@ -533,25 +533,38 @@ class HomeViewModel @Inject constructor(
             .addTag(OptimizedSmsReaderWorker.WORK_NAME)
             .build()
 
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            OptimizedSmsReaderWorker.WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
-            workRequest
-        )
-
-        // Update UI to show scanning
+        // Show only this run's progress: drop the previous run's WorkInfo until the new one arrives.
+        currentScanId = workRequest.id
+        _smsScanWorkInfo.value = null
         _uiState.value = _uiState.value.copy(isScanning = true)
+
+        pendingScan?.cancel()
+        pendingScan = viewModelScope.launch {
+            // Saved before the work exists, so even a cancel before the worker starts leaves the
+            // full rescan pending for the next scan.
+            if (fullRescan) userPreferencesRepository.requestFullRescan()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                OptimizedSmsReaderWorker.WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                workRequest
+            )
+        }
 
         // Track work progress
         observeWorkProgress()
     }
 
+    private var currentScanId: java.util.UUID? = null
+    private var pendingScan: kotlinx.coroutines.Job? = null
+    private var observingWork = false
+
     private fun observeWorkProgress() {
+        if (observingWork) return
+        observingWork = true
         val workManager = WorkManager.getInstance(context)
 
-        // Use getWorkInfosById for more direct observation
         workManager.getWorkInfosByTagLiveData(OptimizedSmsReaderWorker.WORK_NAME).observeForever { workInfos ->
-            val currentWork = workInfos.firstOrNull { it.tags.contains(OptimizedSmsReaderWorker.WORK_NAME) }
+            val currentWork = workInfos.firstOrNull { it.id == currentScanId }
             if (currentWork != null) {
                 _smsScanWorkInfo.value = currentWork
 
@@ -573,6 +586,10 @@ class HomeViewModel @Inject constructor(
     }
 
     fun cancelSmsScan() {
+        // Also stop a scan that is still being queued (its pending-flag write may not be done yet).
+        pendingScan?.cancel()
+        pendingScan = null
+        currentScanId = null
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork(OptimizedSmsReaderWorker.WORK_NAME)
         _uiState.value = _uiState.value.copy(isScanning = false)

@@ -853,7 +853,7 @@ fun SharedTransitionScope.HomeScreen(
                                     contentDescription = null,
                                 )
                             },
-                            supporting = { Text("Long press for full resync") },
+                            supporting = { Text("Long press for full rescan") },
                             modifier = Modifier.pointerInput(Unit) {
                                 detectTapGestures(
                                     onTap = {

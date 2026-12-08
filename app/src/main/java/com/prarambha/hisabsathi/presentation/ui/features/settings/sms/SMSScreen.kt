@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -78,6 +79,8 @@ import com.prarambha.hisabsathi.presentation.ui.theme.cyan_dark
 import com.prarambha.hisabsathi.presentation.ui.theme.cyan_light
 import com.prarambha.hisabsathi.presentation.ui.theme.green_dark
 import com.prarambha.hisabsathi.presentation.ui.theme.green_light
+import com.prarambha.hisabsathi.presentation.ui.theme.orange_dark
+import com.prarambha.hisabsathi.presentation.ui.theme.orange_light
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeEffectScope
@@ -93,6 +96,7 @@ import dev.chrisbanes.haze.hazeSource
 fun SMSScreen(
     onNavigateBack: () -> Unit,
     onNavigateToUnrecognizedSms: () -> Unit = {},
+    onFullRescan: () -> Unit = {},
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     blurEffects: Boolean
 ) {
@@ -103,6 +107,7 @@ fun SMSScreen(
     var showSmsScanDialog by remember { mutableStateOf(false) }
     var showWalletDialog by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
+    var showFullRescanDialog by remember { mutableStateOf(false) }
 
     // Notification access is granted in system settings, so re-check whenever the screen resumes.
     val context = LocalContext.current
@@ -214,6 +219,49 @@ fun SMSScreen(
                         },
                         onClick = { showSmsScanDialog = true },
                         shape = ListItemPosition.Top.toShape(),
+                        padding = PaddingValues(0.dp)
+                    )
+
+                    // Full rescan of the scan window (non-destructive)
+                    ListItem(
+                        headline = {
+                            Text(
+                                text = "Full rescan",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        supporting = {
+                            Text(
+                                text = if (smsScanAllTime) "Read all SMS again and add any missed transactions"
+                                else "Read the last $smsScanMonths months of SMS again and add any missed transactions",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leading = {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(color = orange_light, shape = CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Sync,
+                                    contentDescription = null,
+                                    tint = orange_dark
+                                )
+                            }
+                        },
+                        trailing = {
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = { showFullRescanDialog = true },
+                        shape = ListItemPosition.Middle.toShape(),
                         padding = PaddingValues(0.dp)
                     )
 
@@ -415,6 +463,32 @@ fun SMSScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showSupportDialog = false }) { Text("Close") }
+                }
+            )
+        }
+
+        if (showFullRescanDialog) {
+            AlertDialog(
+                onDismissRequest = { showFullRescanDialog = false },
+                title = { Text("Full rescan") },
+                text = {
+                    Text(
+                        (if (smsScanAllTime) "Hisab Sathi reads all your SMS again"
+                        else "Hisab Sathi reads the last $smsScanMonths months of SMS again") +
+                            " and adds bank and wallet transactions it missed, for example after a parser update.\n\n" +
+                            "Nothing is deleted. Transactions you already have are skipped, and ones you " +
+                            "deleted stay deleted. You can cancel at any time; the next scan then reads the whole period again.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showFullRescanDialog = false
+                        onFullRescan()
+                    }) { Text("Rescan") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showFullRescanDialog = false }) { Text("Cancel") }
                 }
             )
         }

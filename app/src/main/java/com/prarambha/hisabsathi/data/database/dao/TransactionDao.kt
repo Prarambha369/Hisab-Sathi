@@ -1,5 +1,6 @@
 package com.prarambha.hisabsathi.data.database.dao
 
+import com.prarambha.hisabsathi.data.repository.SmsIdentity
 import androidx.room.*
 import com.prarambha.hisabsathi.data.database.entity.TransactionEntity
 import com.prarambha.hisabsathi.data.database.entity.TransactionType
@@ -175,6 +176,30 @@ interface TransactionDao {
      * leaves the whole selection as it was. IDs go in [batches] because Android 8 ships
      * SQLite 3.18, which allows at most 999 bound variables per statement.
      */
+    /**
+     * Saves a transaction parsed from an SMS, deciding its hash in the same database
+     * transaction so the receiver and a scan saving the same SMS at once can't both insert it.
+     * Returns -1 when this same SMS is already saved (found again by sender, body and SMS time,
+     * which also covers a copy saved meanwhile under a time-suffixed hash).
+     */
+    @Transaction
+    suspend fun insertSmsTransaction(transaction: TransactionEntity): Long {
+        val sender = transaction.smsSender
+        val body = transaction.smsBody
+        val smsTimestamp = transaction.smsTimestamp
+        if (!sender.isNullOrEmpty() && !body.isNullOrEmpty() && smsTimestamp != null &&
+            getTransactionBySms(
+                sender, body,
+                smsTimestamp - SmsIdentity.SAME_SMS_WINDOW_MS,
+                smsTimestamp + SmsIdentity.SAME_SMS_WINDOW_MS,
+                transaction.dateTime.toLocalDate().toString()
+            ) != null
+        ) return -1L
+        val hash = SmsIdentity.hashToSave(transaction, getTransactionByHash(transaction.transactionHash))
+            ?: return -1L
+        return insertTransaction(transaction.copy(transactionHash = hash))
+    }
+
     @Transaction
     suspend fun setDeletedInBatches(batches: List<List<Long>>, deleted: Boolean) {
         batches.forEach { batch ->
@@ -193,6 +218,31 @@ interface TransactionDao {
     // Method to check if transaction exists by hash (including deleted)
     @Query("SELECT * FROM transactions WHERE transaction_hash = :transactionHash LIMIT 1")
     suspend fun getTransactionByHash(transactionHash: String): TransactionEntity?
+
+    /**
+     * A row (deleted or not) created from this exact SMS, whatever the parser made of it and
+     * whatever date the user later gave it: same sender, body and original SMS time (within
+     * [SmsIdentity.SAME_SMS_WINDOW_MS], passed as a range). Some
+     * wallets send the same text for every payment, so the body alone isn't enough.
+     * Rows saved before `sms_timestamp` existed are matched by the day of their date instead.
+     */
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE sms_sender = :sender AND sms_body = :body
+        AND (sms_timestamp BETWEEN :fromSmsTimestamp AND :toSmsTimestamp
+             OR (sms_timestamp IS NULL AND substr(date_time, 1, 10) = :day))
+        LIMIT 1
+        """
+    )
+    suspend fun getTransactionBySms(
+        sender: String,
+        body: String,
+        fromSmsTimestamp: Long,
+        toSmsTimestamp: Long,
+        /** `yyyy-MM-dd`; old rows store the date with a `T` or a space before the time. */
+        day: String
+    ): TransactionEntity?
 
     @Query(
             """

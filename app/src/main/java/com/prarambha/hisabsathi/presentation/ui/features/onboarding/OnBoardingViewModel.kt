@@ -196,8 +196,11 @@ constructor(
                 val workInfo = workInfos?.firstOrNull()
                 _uiState.update { it.copy(scanWorkInfo = workInfo) }
                 
-                if (workInfo?.state == WorkInfo.State.SUCCEEDED) {
+                if (workInfo?.state?.isFinished == true) {
+                    // A failed or cancelled scan must not leave Continue disabled.
                     _uiState.update { it.copy(isScanning = false) }
+                }
+                if (workInfo?.state == WorkInfo.State.SUCCEEDED) {
                     // Check accounts after sync
                     checkAccountsAfterSync()
                 }

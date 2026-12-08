@@ -3,7 +3,6 @@ package com.prarambha.hisabsathi.worker
 import com.prarambha.hisabsathi.BuildConfig
 
 import android.content.Context
-import android.net.Uri
 import android.provider.Telephony
 import android.util.Log
 import androidx.hilt.work.HiltWorker
@@ -29,7 +28,11 @@ import com.prarambha.hisabsathi.data.preferences.UserPreferencesRepository
 import com.prarambha.hisabsathi.utils.CurrencyFormatter
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import androidx.work.workDataOf
@@ -69,7 +72,9 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
         const val PROGRESS_ESTIMATED_TIME_REMAINING = "estimated_time_remaining"
         const val PROGRESS_CURRENT_BATCH = "current_batch"
         const val PROGRESS_TOTAL_BATCHES = "total_batches"
-        const val INPUT_FORCE_RESYNC = "force_resync"
+        const val INPUT_FULL_RESCAN = "full_rescan"
+        const val PROGRESS_IS_FULL_RESCAN = "is_full_rescan"
+        private const val PROGRESS_EVERY_MESSAGES = 25
 
 
         // SMS Content Provider columns
@@ -77,6 +82,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             Telephony.Sms._ID,
             Telephony.Sms.ADDRESS,
             Telephony.Sms.DATE,
+            Telephony.Sms.DATE_SENT,
             Telephony.Sms.BODY,
             Telephony.Sms.TYPE
         )
@@ -84,20 +90,34 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
-            // Check if this is a force resync request
-            val forceResync = inputData.getBoolean(INPUT_FORCE_RESYNC, false)
-            if (BuildConfig.DEBUG) Log.d(TAG, "Starting SMS reading and parsing work... (forceResync: $forceResync)")
+            if (BuildConfig.DEBUG) Log.d(TAG, "Starting SMS reading and parsing work...")
 
-            // If force resync, clear existing data first so old messages are reprocessed
-            if (forceResync) {
-                if (BuildConfig.DEBUG) Log.d(TAG, "Force resync: Clearing existing transactions and account balances...")
-                transactionRepository.deleteAllTransactions()
-                accountBalanceRepository.deleteAllBalances()
-                if (BuildConfig.DEBUG) Log.d(TAG, "Force resync: Database cleared, starting fresh scan")
+            // Full rescan (Settings, Home): re-read the whole scan window but keep every saved row.
+            // Duplicates and transactions the user deleted are skipped through their hash.
+            // A cancelled or killed full rescan stays pending, so the next scan reads the whole
+            // window again instead of only the last few days.
+            if (inputData.getBoolean(INPUT_FULL_RESCAN, false) &&
+                userPreferencesRepository.getFullRescanRequest() == 0L
+            ) {
+                userPreferencesRepository.requestFullRescan()
             }
+            val fullRescanToken = userPreferencesRepository.getFullRescanRequest()
+            val fullRescan = fullRescanToken != 0L
+            val scanMonths = userPreferencesRepository.getSmsScanMonths()
+            val window = SmsScanWindow.compute(
+                nowMillis = System.currentTimeMillis(),
+                zone = ZoneId.systemDefault(),
+                lastScanTimestamp = userPreferencesRepository.getLastScanTimestamp().first() ?: 0L,
+                scanMonths = scanMonths,
+                scanAllTime = userPreferencesRepository.getSmsScanAllTime(),
+                lastScanPeriod = userPreferencesRepository.getLastScanPeriod().first() ?: 0,
+                fullRescan = fullRescan,
+            )
+            // Taken before reading, so messages that arrive while this scan runs are read next time.
+            val scanStartedAt = System.currentTimeMillis()
 
             // Read SMS messages
-            val messages = readSmsMessages(forceResync)
+            val messages = readSmsMessages(window)
             if (BuildConfig.DEBUG) Log.d(TAG, "Found ${messages.size} SMS messages")
 
             val totalBatches = 1 // Sequential processing
@@ -117,24 +137,32 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
             var parsedCount = 0
             var savedCount = 0
+            // Messages whose row couldn't be written; the scan then doesn't count as complete.
+            var saveFailures = 0
             var subscriptionCount = 0
             val startTime = System.currentTimeMillis()
 
             // Process all messages from the scan period
-            for (sms in messages) {
-                // Skip promotional (-P) and government (-G) messages
-                // Exception: Allow messages if they are from a known bank (like DOP which uses -G)
-                // Also allow if it looks like a transaction message to avoid false positives
-                val senderUpper = sms.sender.uppercase()
-                val isKnownBank = BankParserFactory.isKnownBankSender(sms.sender)
-                val isTransaction = SmsFilter.isTransactionMessage(sms.body)
-                val isDop = senderUpper.contains("DOPBNK") || senderUpper.contains("DOP")
-
-                if ((senderUpper.endsWith("-P") || senderUpper.endsWith("-G")) && !isKnownBank && !isTransaction && !isDop) {
-                    if (BuildConfig.DEBUG) Log.d(TAG, "Skipping promotional/government SMS from: ${sms.sender}")
-                    continue
+            for ((index, sms) in messages.withIndex()) {
+                // Cancelling from the progress dialog stops here; nothing is half-written,
+                // and the scan marker below is only moved once the whole window is processed.
+                currentCoroutineContext().ensureActive()
+                if (index > 0 && index % PROGRESS_EVERY_MESSAGES == 0) {
+                    val elapsed = System.currentTimeMillis() - startTime
+                    setProgress(
+                        workDataOf(
+                            PROGRESS_TOTAL to messages.size,
+                            PROGRESS_PROCESSED to index,
+                            PROGRESS_PARSED to parsedCount,
+                            PROGRESS_SAVED to savedCount,
+                            PROGRESS_TIME_ELAPSED to elapsed,
+                            PROGRESS_ESTIMATED_TIME_REMAINING to elapsed * (messages.size - index) / index,
+                            PROGRESS_CURRENT_BATCH to 1,
+                            PROGRESS_TOTAL_BATCHES to totalBatches,
+                            PROGRESS_IS_FULL_RESCAN to fullRescan
+                        )
+                    )
                 }
-
                 // Check if sender is from a known bank
                 val parser = BankParserFactory.getParser(sms.sender)
                 if (parser != null) {
@@ -166,12 +194,13 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                             ID: ${parsedTransaction.generateTransactionId()}
                         """.trimIndent())
 
-                        // Convert to entity and save
+                        // Convert to entity and save. The SMS identity uses the service-centre
+                        // time, as the receiver does, so both paths recognise each other's rows.
                         val entity = parsedTransaction.toEntity()
+                            .copy(smsTimestamp = sms.sentAt.takeIf { it > 0 } ?: sms.timestamp)
 
                         // Check if this transaction was previously deleted by the user or already exists
-                        val existingTransaction = transactionRepository.getTransactionByHash(entity.transactionHash)
-                            ?: transactionRepository.getTransactionByHash(parsedTransaction.generateLegacyTransactionId())
+                        val existingTransaction = transactionRepository.findExistingForSms(entity, parsedTransaction.generateLegacyTransactionId())
                         if (existingTransaction != null) {
                             if (existingTransaction.isDeleted) {
                                 if (BuildConfig.DEBUG) Log.d(TAG, "Skipping previously deleted transaction with hash: ${existingTransaction.transactionHash}")
@@ -220,7 +249,10 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                             }
                         }
 
-                        try {
+                        // Saving the row and its balance must finish together; a cancel waits for
+                        // this message and then stops at the next loop check.
+                        var rowWritten = false
+                        withContext(NonCancellable) { try {
                             // Check if this transaction matches an active subscription
                             val matchedSubscription = subscriptionRepository.matchTransactionToSubscription(
                                 entityWithRules.merchantName,
@@ -240,7 +272,8 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                                 entityWithRules
                             }
 
-                            val rowId = transactionRepository.insertTransaction(finalEntity)
+                            val rowId = transactionRepository.insertSmsTransaction(finalEntity)
+                            rowWritten = true
                             if (rowId != -1L) {
                                 savedCount++
                                 if (BuildConfig.DEBUG) Log.d(TAG, "Saved new transaction with ID: $rowId${if (finalEntity.isRecurring) " (Recurring)" else ""}")
@@ -434,8 +467,11 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                                 if (BuildConfig.DEBUG) Log.d(TAG, "Transaction already exists (duplicate), skipping both transaction and balance update: ${entity.transactionHash}")
                             }
                         } catch (e: Exception) {
+                            // A failure after the row was written (balance, rule log) needs no rescan:
+                            // the row is there and the next scan skips the message.
+                            if (!rowWritten) saveFailures++
                             if (BuildConfig.DEBUG) Log.e(TAG, "Error saving transaction: ${e.message}")
-                        }
+                        } }
                     }
                 } else {
                     if (com.prarambha.hisabsathi.core.FinancialSender.isPotentialFinancialSender(sms.sender)) {
@@ -464,6 +500,21 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                         }
                     }
                 }
+            }
+
+            // Every message in the window was handled: only now move the scan marker, so a
+            // cancelled or killed scan is picked up again by the next incremental scan. If a
+            // message couldn't be saved, keep the old marker (and any pending full rescan) so the
+            // next scan reads it again; the worker still finishes, so a message that always fails
+            // can't make it loop.
+            if (saveFailures == 0) {
+                userPreferencesRepository.setLastScanTimestamp(scanStartedAt)
+                if (window.isFull) {
+                    userPreferencesRepository.setLastScanPeriod(scanMonths)
+                    userPreferencesRepository.completeFullRescan(fullRescanToken)
+                }
+            } else if (BuildConfig.DEBUG) {
+                Log.w(TAG, "$saveFailures message(s) not saved; the next scan reads this window again")
             }
 
             // Clean up old unrecognized SMS entries
@@ -502,6 +553,8 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             )
 
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (BuildConfig.DEBUG) Log.e(TAG, "Error in SMS parsing work", e)
             Result.failure()
@@ -509,62 +562,14 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
     }
 
     /**
-     * Reads SMS messages from the device's SMS content provider.
-     * Also attempts to read RCS messages from MMS provider.
+     * Reads inbox SMS from [window] onwards, oldest first.
      */
-    private suspend fun readSmsMessages(forceResync: Boolean = false): List<SmsMessage> {
+    private fun readSmsMessages(window: SmsScanWindow.Window): List<SmsMessage> {
         val messages = mutableListOf<SmsMessage>()
 
         try {
-            // Get scan parameters
-            val lastScanTimestamp = userPreferencesRepository.getLastScanTimestamp().first() ?: 0L
-            val scanMonths = userPreferencesRepository.getSmsScanMonths()
-            val scanAllTime = userPreferencesRepository.getSmsScanAllTime()
-            val lastScanPeriod = userPreferencesRepository.getLastScanPeriod().first() ?: 0
-            val now = System.currentTimeMillis()
-
-            // Determine if we need a full scan
-            val needsFullScan = forceResync || lastScanTimestamp == 0L || scanAllTime || scanMonths > lastScanPeriod
-
-            if (forceResync) {
-                if (BuildConfig.DEBUG) Log.d(TAG, "Force resync requested - performing full scan and reprocessing all messages")
-            }
-
-            // Calculate scan start time with 3-day buffer for incremental scans
-            val scanStartTime = if (needsFullScan) {
-                // Full scan - go back N months or all time
-                val calendar = java.util.Calendar.getInstance().apply {
-                    if (scanAllTime) {
-                        // Scan all time - go back 10 years (effectively all SMS)
-                        add(java.util.Calendar.YEAR, -10)
-                        if (BuildConfig.DEBUG) Log.d(TAG, "Performing full SMS scan for all time")
-                    } else {
-                        add(java.util.Calendar.MONTH, -scanMonths)
-                        if (BuildConfig.DEBUG) Log.d(TAG, "Performing full SMS scan for last $scanMonths months")
-                    }
-                    set(java.util.Calendar.HOUR_OF_DAY, 0)
-                    set(java.util.Calendar.MINUTE, 0)
-                    set(java.util.Calendar.SECOND, 0)
-                    set(java.util.Calendar.MILLISECOND, 0)
-                }
-                calendar.timeInMillis
-            } else {
-                // Incremental scan with 3-day buffer
-                val threeDaysAgo = now - (3 * 24 * 60 * 60 * 1000L)
-                val periodLimit = java.util.Calendar.getInstance().apply {
-                    add(java.util.Calendar.MONTH, -scanMonths)
-                }.timeInMillis
-
-                // Use the most recent of: 3 days ago, last scan, or period limit
-                val incrementalStart = maxOf(
-                    minOf(lastScanTimestamp, threeDaysAgo),
-                    periodLimit  // Never exceed configured period
-                )
-
-                val daysSinceLastScan = (now - lastScanTimestamp) / (24 * 60 * 60 * 1000L)
-                if (BuildConfig.DEBUG) Log.d(TAG, "Performing incremental SMS scan (last scan: $daysSinceLastScan days ago, buffer: 3 days)")
-                incrementalStart
-            }
+            val scanStartTime = window.startMillis
+            if (BuildConfig.DEBUG) Log.d(TAG, "Reading SMS since $scanStartTime (full scan: ${window.isFull})")
 
             // Query SMS inbox from the scan start time in chronological order so
             // balance reconstruction uses earlier messages before later ones.
@@ -576,10 +581,14 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 "${Telephony.Sms.DATE} ASC"
             )
 
-            cursor?.use {
+            // A null cursor means the provider failed, not an empty inbox: fail the scan so the
+            // markers and any pending full rescan stay as they are.
+            checkNotNull(cursor) { "SMS provider returned no cursor" }
+            cursor.use {
                 val idIndex = it.getColumnIndexOrThrow(Telephony.Sms._ID)
                 val addressIndex = it.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
                 val dateIndex = it.getColumnIndexOrThrow(Telephony.Sms.DATE)
+                val dateSentIndex = it.getColumnIndex(Telephony.Sms.DATE_SENT)
                 val bodyIndex = it.getColumnIndexOrThrow(Telephony.Sms.BODY)
                 val typeIndex = it.getColumnIndexOrThrow(Telephony.Sms.TYPE)
 
@@ -588,6 +597,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                         id = it.getLong(idIndex),
                         sender = it.getString(addressIndex) ?: "",
                         timestamp = it.getLong(dateIndex),
+                        sentAt = if (dateSentIndex >= 0) it.getLong(dateSentIndex) else 0L,
                         body = it.getString(bodyIndex) ?: "",
                         type = it.getInt(typeIndex)
                     )
@@ -595,260 +605,15 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 }
             }
 
-            // Update scan tracking after successful processing
-            userPreferencesRepository.setLastScanTimestamp(System.currentTimeMillis())
-            if (needsFullScan) {
-                userPreferencesRepository.setLastScanPeriod(scanMonths)
-            }
-
             if (BuildConfig.DEBUG) Log.d(TAG, "SMS scan completed. Processed ${messages.size} messages")
-
-            // Try to read RCS messages from MMS provider
-            try {
-                // MMS/RCS uses seconds since epoch, not milliseconds
-                val scanStartTimeSeconds = scanStartTime / 1000
-
-                val mmsCursor = applicationContext.contentResolver.query(
-                    Uri.parse("content://mms"),
-                    arrayOf("_id", "thread_id", "date", "tr_id", "m_id"),
-                    "date >= ?",
-                    arrayOf(scanStartTimeSeconds.toString()),
-                    "date DESC"
-                )
-
-                mmsCursor?.use { cursor ->
-                    while (cursor.moveToNext()) {
-                        val messageId = cursor.getLong(cursor.getColumnIndexOrThrow("_id"))
-                        val date = cursor.getLong(cursor.getColumnIndexOrThrow("date"))
-                        val trIdIndex = cursor.getColumnIndex("tr_id")
-                        val trId = if (trIdIndex >= 0) cursor.getString(trIdIndex) ?: "" else ""
-
-                        // Check if this is an RCS message (has proto: in tr_id)
-                        if (trId.startsWith("proto:")) {
-                            // Extract sender from tr_id (it's base64 encoded protobuf)
-                            val sender = extractRcsSender(trId)
-
-                            // Get message text from parts
-                            var messageText = getRcsMessageText(messageId)
-
-                            // If it's JSON (RCS Rich Card), extract the actual text
-                            if (messageText != null && messageText.trim().startsWith("{")) {
-                                messageText = extractTextFromRcsJson(messageText)
-                            }
-
-                            // Convert to SmsMessage format for processing
-                            if (messageText != null && sender != null) {
-                                val senderUpper = sender.uppercase()
-                                // Process RCS messages from PNB or Department of Post
-                                if (senderUpper.contains("PUNJAB NATIONAL BANK") ||
-                                    senderUpper.contains("DEPARTMENT OF POST") ||
-                                    senderUpper.contains("DOPBNK")) {
-                                    if (BuildConfig.DEBUG) Log.d(TAG, "RCS message from recognized sender: $sender")
-                                    val rcsMessage = SmsMessage(
-                                        id = messageId,
-                                        sender = sender,
-                                        timestamp = date * 1000, // MMS uses seconds, SMS uses milliseconds
-                                        body = messageText,
-                                        type = Telephony.Sms.MESSAGE_TYPE_INBOX
-                                    )
-                                    messages.add(rcsMessage)
-                                } else {
-                                    if (BuildConfig.DEBUG) Log.d(TAG, "Skipping RCS message from non-financial sender: $sender")
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                if (BuildConfig.DEBUG) Log.e(TAG, "Error reading RCS messages: ${e.message}")
-            }
         } catch (e: Exception) {
+            // Fail the scan instead of reporting an empty inbox, which would move the scan
+            // marker past messages that were never read.
             if (BuildConfig.DEBUG) Log.e(TAG, "Error querying SMS content provider", e)
+            throw e
         }
 
         return messages
-    }
-
-    /**
-     * Extracts sender name from RCS tr_id field
-     * The tr_id contains base64 encoded protobuf data with sender info
-     */
-    private fun extractRcsSender(trId: String): String? {
-        return try {
-            // Remove "proto:" prefix and decode base64
-            val base64Data = trId.removePrefix("proto:")
-            val decodedBytes = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
-            val decodedString = String(decodedBytes)
-
-            // Look for sender patterns in the decoded data
-            // Pattern 1: Agent ID like "ask_apollo_9xdchzx9_agent@rbm.goog"
-            val agentPattern = Regex("""([a-z_]+)_[a-z0-9]+_agent@rbm\.goog""")
-            agentPattern.find(decodedString)?.let { match ->
-                // Convert agent ID to readable name (e.g., "ask_apollo" -> "Ask Apollo")
-                return match.groupValues[1].split("_").joinToString(" ") {
-                    it.replaceFirstChar { char -> char.uppercase() }
-                }
-            }
-
-            // Pattern 2: Look for actual sender name in the data
-            // RCS messages often have the business name directly in the protobuf
-            val namePattern = Regex("""[\x12\x1a][\x00-\x20]([A-Za-z][A-Za-z\s]+)""")
-            namePattern.find(decodedString)?.let { match ->
-                val name = match.groupValues[1].trim()
-                if (name.length > 3 && name.length < 50) {
-                    return name
-                }
-            }
-
-            // If no pattern matches, return null
-            null
-        } catch (e: Exception) {
-            if (BuildConfig.DEBUG) Log.e(TAG, "Error extracting RCS sender: ${e.message}")
-            null
-        }
-    }
-
-    /**
-     * Gets the text content of an RCS/MMS message from its parts
-     */
-    private fun getRcsMessageText(messageId: Long): String? {
-        return try {
-            // First, let's see what parts exist for this message
-            val partsCursor = applicationContext.contentResolver.query(
-                Uri.parse("content://mms/part"),
-                null, // Get all columns to debug
-                "mid = ?",
-                arrayOf(messageId.toString()),
-                null
-            )
-
-            partsCursor?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val partId = cursor.getLong(cursor.getColumnIndexOrThrow("_id"))
-                    val ctIndex = cursor.getColumnIndex("ct")
-                    val contentType = if (ctIndex >= 0) cursor.getString(ctIndex) ?: "" else ""
-
-                    // Look for text content
-                    if (contentType.startsWith("text/") || contentType == "application/smil") {
-                        // Try to get text directly from the text column
-                        val textIndex = cursor.getColumnIndex("text")
-                        if (textIndex >= 0) {
-                            val text = cursor.getString(textIndex)
-                            if (!text.isNullOrEmpty()) {
-                                return text
-                            }
-                        }
-
-                        // Try to read from _data path (file storage)
-                        val dataIndex = cursor.getColumnIndex("_data")
-                        if (dataIndex >= 0) {
-                            val dataPath = cursor.getString(dataIndex)
-                            if (!dataPath.isNullOrEmpty()) {
-                                // Try to read the file
-                                try {
-                                    val partUri = Uri.parse("content://mms/part/$partId")
-                                    val inputStream = applicationContext.contentResolver.openInputStream(partUri)
-                                    val text = inputStream?.bufferedReader()?.use { it.readText() }
-                                    if (!text.isNullOrEmpty()) {
-                                        return text
-                                    }
-                                } catch (e: Exception) {
-                                    // Ignore read errors
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            null
-        } catch (e: Exception) {
-            if (BuildConfig.DEBUG) Log.e(TAG, "Error getting RCS message text: ${e.message}", e)
-            null
-        }
-    }
-
-    /**
-     * Extracts text content from RCS JSON (Rich Cards)
-     */
-    private fun extractTextFromRcsJson(json: String): String? {
-        return try {
-            val jsonObject = org.json.JSONObject(json)
-            val texts = mutableListOf<String>()
-
-            // Navigate through the JSON structure to find text
-            fun extractTexts(obj: Any?, depth: Int = 0) {
-                if (depth > 10) return // Prevent infinite recursion
-
-                when (obj) {
-                    is org.json.JSONObject -> {
-                        // Priority order for text fields
-                        val textFields = listOf(
-                            "text",           // Plain text message
-                            "message",        // Message body
-                            "body",           // Body content
-                            "title",          // Card title
-                            "description",    // Card description
-                            "content",        // Content field
-                            "caption"         // Media caption
-                        )
-
-                        for (field in textFields) {
-                            if (obj.has(field)) {
-                                val value = obj.getString(field)
-                                if (value.isNotEmpty() && !value.startsWith("{")) {
-                                    texts.add(value)
-                                }
-                            }
-                        }
-
-                        // Recursively search nested objects
-                        obj.keys().forEach { key ->
-                            if (key !in listOf("media", "suggestions", "postback", "urlAction")) {
-                                try {
-                                    extractTexts(obj.get(key), depth + 1)
-                                } catch (e: Exception) {
-                                    // Skip problematic fields
-                                }
-                            }
-                        }
-                    }
-                    is org.json.JSONArray -> {
-                        for (i in 0 until obj.length()) {
-                            extractTexts(obj.get(i), depth + 1)
-                        }
-                    }
-                }
-            }
-
-            // Check if it's a simple text message (not a rich card)
-            if (jsonObject.has("text")) {
-                return jsonObject.getString("text")
-            }
-
-            // Check for message.text structure
-            if (jsonObject.has("message")) {
-                val message = jsonObject.getJSONObject("message")
-                if (message.has("text")) {
-                    return message.getString("text")
-                }
-            }
-
-            // Extract from complex structures
-            extractTexts(jsonObject)
-
-            // Combine all found texts
-            if (texts.isNotEmpty()) {
-                return texts.distinct().joinToString(" | ")
-            }
-
-            // If no text found, it might be a media-only message
-            null
-        } catch (e: Exception) {
-            if (BuildConfig.DEBUG) Log.e(TAG, "Error parsing RCS JSON: ${e.message}")
-            // Not JSON, return as plain text
-            json
-        }
     }
 
     /**
@@ -858,6 +623,8 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
         val id: Long,
         val sender: String,
         val timestamp: Long,
+        /** Service-centre time (`DATE_SENT`), what the SMS receiver records; 0 when the phone doesn't store it. */
+        val sentAt: Long,
         val body: String,
         val type: Int
     )

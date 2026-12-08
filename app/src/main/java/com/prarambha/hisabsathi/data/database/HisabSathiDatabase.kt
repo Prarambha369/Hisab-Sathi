@@ -69,7 +69,7 @@ import com.prarambha.hisabsathi.data.database.entity.UnrecognizedSmsEntity
             BudgetCategoryLimitEntity::class,
             IrdBillEntity::class
         ],
-    version = 49,
+    version = 50,
     exportSchema = true,
     autoMigrations =
         [
@@ -96,7 +96,9 @@ import com.prarambha.hisabsathi.data.database.entity.UnrecognizedSmsEntity
             // 48: currency column defaults INR -> NPR (Nepal-only). Existing rows are unchanged.
             AutoMigration(from = 47, to = 48),
             // 49: ird_bills table for the IRD Taxpayer Incentive Gift Programme tracker.
-            AutoMigration(from = 48, to = 49)
+            AutoMigration(from = 48, to = 49),
+            // 50: transactions.sms_timestamp, the original SMS time used to recognise a message again.
+            AutoMigration(from = 49, to = 50)
         ]
 )
 @TypeConverters(Converters::class)

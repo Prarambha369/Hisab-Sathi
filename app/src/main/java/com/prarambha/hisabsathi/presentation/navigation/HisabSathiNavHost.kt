@@ -138,7 +138,7 @@ fun HisabSathiNavHost(
     val smsScanWorkInfo by homeViewModel.smsScanWorkInfo.collectAsState()
     val view = LocalView.current
 
-    // State for full resync confirmation dialog
+    // State for the full rescan confirmation dialog
     var showFullResyncDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
 
@@ -204,6 +204,8 @@ fun HisabSathiNavHost(
                 ) {
                     HomeScreen(
                         navController = navController,
+                        // Same instance as the scan progress dialog below, so it tracks Home's scans too.
+                        homeViewModel = homeViewModel,
                         onNavigateToSettings = { navController.safeNavigate(Settings) },
                         onNavigateToChat = { navController.safeNavigate(Chat) },
                         onNavigateToTransactions = { navController.safeNavigate(Transactions()) },
@@ -378,6 +380,7 @@ fun HisabSathiNavHost(
                     SMSScreen(
                         onNavigateBack = { navController.safePopBackStack() },
                         onNavigateToUnrecognizedSms = { navController.safeNavigate(UnrecognizedSms) },
+                        onFullRescan = { homeViewModel.scanSmsMessages(fullRescan = true) },
                         blurEffects = themeUiState.blurEffects
                     )
                 }
@@ -813,7 +816,7 @@ fun HisabSathiNavHost(
                 }
             }
 
-            // Full Resync Confirmation Dialog
+            // Full rescan confirmation (non-destructive, same as Settings → SMS)
             if (showFullResyncDialog) {
                 val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 AlertDialog(
@@ -825,12 +828,13 @@ fun HisabSathiNavHost(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     },
-                    title = { Text("Full Resync") },
+                    title = { Text("Full rescan") },
                     text = {
                         Text(
-                            "This will reprocess all SMS messages from scratch. " +
-                                    "Use this to fix issues caused by updated bank parsers.\n\n" +
-                                    "This may take a few seconds depending on your message history."
+                            "This reads your SMS again and adds bank and wallet transactions that were missed, " +
+                                    "for example after a parser update.\n\n" +
+                                    "Nothing is deleted: transactions you already have are skipped, and ones you " +
+                                    "deleted stay deleted. You can cancel at any time; the next scan then reads the whole period again."
                         )
                     },
                     confirmButton = {
@@ -865,9 +869,7 @@ fun HisabSathiNavHost(
                                 Button(
                                     onClick = {
                                         showFullResyncDialog = false
-                                        homeViewModel.scanSmsMessages(
-                                            forceResync = true
-                                        )
+                                        homeViewModel.scanSmsMessages(fullRescan = true)
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -884,7 +886,7 @@ fun HisabSathiNavHost(
                                         .fillMaxWidth()
                                 ) {
                                     Text(
-                                        text = "Resync All",
+                                        text = "Rescan",
                                         style = MaterialTheme.typography.titleMedium)
                                 }
                             }
