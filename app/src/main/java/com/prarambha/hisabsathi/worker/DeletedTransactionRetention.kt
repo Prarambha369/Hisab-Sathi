@@ -9,7 +9,8 @@ import java.time.ZoneId
  *
  * Deleting a transaction only flags the row, so its hash keeps telling SMS scans to skip that
  * message. Once the SMS is older than anything a scan can read, the hash has no job left. A
- * row is purged when its transaction date is older than both [RETENTION_MONTHS] and the start of
+ * row is purged when its SMS time (or, for rows without one, its transaction date, which the
+ * user may have edited) is older than both [RETENTION_MONTHS] and the start of
  * the full scan window (the configured months, or about ten years for "all time"). Purging
  * anything newer would let the next full scan import the deleted transaction again.
  *

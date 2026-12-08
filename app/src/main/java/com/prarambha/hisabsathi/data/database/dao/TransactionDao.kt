@@ -215,9 +215,19 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id IN (:transactionIds)")
     suspend fun deleteTransactionsByIds(transactionIds: List<Long>)
 
-    /** Drops deleted rows (and their hashes) dated before [cutoff]. Returns how many. */
-    @Query("DELETE FROM transactions WHERE is_deleted = 1 AND date_time < :cutoff")
-    suspend fun purgeDeletedBefore(cutoff: LocalDateTime): Int
+    /**
+     * Drops deleted rows (and their hashes) older than the cutoff. Returns how many. Rows from
+     * an SMS are aged by the SMS time, which the user can't edit; others by their date.
+     */
+    @Query(
+        """
+        DELETE FROM transactions WHERE is_deleted = 1 AND CASE
+            WHEN sms_timestamp IS NOT NULL THEN sms_timestamp < :cutoffMillis
+            ELSE date_time < :cutoff
+        END
+        """
+    )
+    suspend fun purgeDeletedBefore(cutoff: LocalDateTime, cutoffMillis: Long): Int
 
     // Method to check if transaction exists by hash (including deleted)
     @Query("SELECT * FROM transactions WHERE transaction_hash = :transactionHash LIMIT 1")

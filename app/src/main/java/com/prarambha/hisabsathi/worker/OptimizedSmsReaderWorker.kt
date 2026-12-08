@@ -530,7 +530,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                     fullRescan = true,
                 )
                 val cutoff = DeletedTransactionRetention.cutoff(scanStartedAt, ZoneId.systemDefault(), fullWindow.startMillis)
-                val purged = transactionRepository.purgeDeletedBefore(cutoff)
+                val purged = transactionRepository.purgeDeletedBefore(cutoff, ZoneId.systemDefault())
                 if (BuildConfig.DEBUG) Log.d(TAG, "Purged $purged deleted transactions dated before $cutoff")
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) Log.e(TAG, "Error purging old deleted transactions: ${e.message}")

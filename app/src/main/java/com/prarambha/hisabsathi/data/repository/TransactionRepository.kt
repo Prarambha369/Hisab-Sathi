@@ -123,7 +123,8 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
     suspend fun deleteAllTransactions() = transactionDao.deleteAllTransactions()
 
     /** See [com.prarambha.hisabsathi.worker.DeletedTransactionRetention]. */
-    suspend fun purgeDeletedBefore(cutoff: LocalDateTime): Int = transactionDao.purgeDeletedBefore(cutoff)
+    suspend fun purgeDeletedBefore(cutoff: LocalDateTime, zone: java.time.ZoneId): Int =
+        transactionDao.purgeDeletedBefore(cutoff, cutoff.atZone(zone).toInstant().toEpochMilli())
 
     suspend fun deleteSampleTransactions() = transactionDao.deleteSampleTransactions()
 
