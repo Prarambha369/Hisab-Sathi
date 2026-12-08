@@ -124,7 +124,13 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
 
     /** See [com.prarambha.hisabsathi.worker.DeletedTransactionRetention]. */
     suspend fun purgeDeletedBefore(cutoff: LocalDateTime, zone: java.time.ZoneId): Int =
-        transactionDao.purgeDeletedBefore(cutoff, cutoff.atZone(zone).toInstant().toEpochMilli())
+        transactionDao.purgeDeletedBefore(
+            cutoff,
+            // The SMS time is the sent time while scans select by receive time, which can be a
+            // little later; the margin keeps a tombstone whose SMS a scan can still read.
+            cutoff.minusDays(1).atZone(zone).toInstant().toEpochMilli(),
+            LocalDateTime.now(zone).minusDays(1)
+        )
 
     suspend fun deleteSampleTransactions() = transactionDao.deleteSampleTransactions()
 
