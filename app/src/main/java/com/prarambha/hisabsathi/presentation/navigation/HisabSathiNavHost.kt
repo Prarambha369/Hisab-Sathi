@@ -204,6 +204,8 @@ fun HisabSathiNavHost(
                 ) {
                     HomeScreen(
                         navController = navController,
+                        // Same instance as the scan progress dialog below, so it tracks Home's scans too.
+                        homeViewModel = homeViewModel,
                         onNavigateToSettings = { navController.safeNavigate(Settings) },
                         onNavigateToChat = { navController.safeNavigate(Chat) },
                         onNavigateToTransactions = { navController.safeNavigate(Transactions()) },

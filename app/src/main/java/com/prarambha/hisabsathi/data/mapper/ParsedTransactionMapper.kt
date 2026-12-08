@@ -51,7 +51,8 @@ fun ParsedTransaction.toEntity(): TransactionEntity {
         toAccount = toAccount,
         cardType = cardType,
         dueDate = dueDate,
-        minDue = minDue
+        minDue = minDue,
+        smsTimestamp = timestamp
     )
 }
 

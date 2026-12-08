@@ -196,11 +196,26 @@ interface TransactionDao {
 
     /**
      * A row (deleted or not) created from this exact SMS, whatever the parser made of it and
-     * whatever date the user later gave it. Nepali alerts carry a time, transaction ID or
-     * balance, so the same sender and body means the same message.
+     * whatever date the user later gave it: same sender, body and original SMS time. Some
+     * wallets send the same text for every payment, so the body alone isn't enough.
+     * Rows saved before `sms_timestamp` existed are matched by the day of their date instead.
      */
-    @Query("SELECT * FROM transactions WHERE sms_sender = :sender AND sms_body = :body LIMIT 1")
-    suspend fun getTransactionBySms(sender: String, body: String): TransactionEntity?
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE sms_sender = :sender AND sms_body = :body
+        AND (sms_timestamp = :smsTimestamp
+             OR (sms_timestamp IS NULL AND substr(date_time, 1, 10) = :day))
+        LIMIT 1
+        """
+    )
+    suspend fun getTransactionBySms(
+        sender: String,
+        body: String,
+        smsTimestamp: Long,
+        /** `yyyy-MM-dd`; old rows store the date with a `T` or a space before the time. */
+        day: String
+    ): TransactionEntity?
 
     @Query(
             """

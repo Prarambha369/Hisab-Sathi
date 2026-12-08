@@ -131,8 +131,9 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
     /**
      * The stored row for an SMS-parsed transaction, deleted ones included, so scans neither
      * duplicate it nor bring a deleted one back. Matches the current hash, then the legacy hash,
-     * then the same SMS (sender and body): a parser update can change the parsed fields that go
-     * into the hash, and the user can edit the date, but neither changes the SMS itself.
+     * then the same SMS (sender, body and original SMS time): a parser update can change the
+     * parsed fields that go into the hash, and the user can edit the date, but neither changes
+     * the SMS itself. Two wallet payments with identical text still differ by their SMS time.
      */
     suspend fun findExistingForSms(entity: TransactionEntity, legacyHash: String): TransactionEntity? =
         transactionDao.getTransactionByHash(entity.transactionHash)
@@ -140,8 +141,11 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
             ?: run {
                 val sender = entity.smsSender
                 val body = entity.smsBody
-                if (sender.isNullOrEmpty() || body.isNullOrEmpty()) null
-                else transactionDao.getTransactionBySms(sender, body)
+                val smsTimestamp = entity.smsTimestamp
+                if (sender.isNullOrEmpty() || body.isNullOrEmpty() || smsTimestamp == null) null
+                else transactionDao.getTransactionBySms(
+                    sender, body, smsTimestamp, entity.dateTime.toLocalDate().toString()
+                )
             }
 
     suspend fun undoDeleteTransaction(transaction: TransactionEntity) {

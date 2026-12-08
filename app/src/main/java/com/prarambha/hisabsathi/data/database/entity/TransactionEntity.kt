@@ -36,7 +36,9 @@ data class TransactionEntity(
         @ColumnInfo(name = "is_sample", defaultValue = "0") val isSample: Boolean = false,
         @ColumnInfo(name = "card_type") val cardType: String? = null,
         @ColumnInfo(name = "due_date") val dueDate: Long? = null,
-        @ColumnInfo(name = "min_due") val minDue: BigDecimal? = null
+        @ColumnInfo(name = "min_due") val minDue: BigDecimal? = null,
+        /** Original SMS time in epoch millis. Never edited, unlike [dateTime]; null for rows saved before v50 or added by hand. */
+        @ColumnInfo(name = "sms_timestamp") val smsTimestamp: Long? = null
 )
 
 enum class TransactionType {

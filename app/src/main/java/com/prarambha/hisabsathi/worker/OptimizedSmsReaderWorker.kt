@@ -136,6 +136,8 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
             var parsedCount = 0
             var savedCount = 0
+            // Messages whose row couldn't be written; the scan then doesn't count as complete.
+            var saveFailures = 0
             var subscriptionCount = 0
             val startTime = System.currentTimeMillis()
 
@@ -246,6 +248,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
 
                         // Saving the row and its balance must finish together; a cancel waits for
                         // this message and then stops at the next loop check.
+                        var rowWritten = false
                         withContext(NonCancellable) { try {
                             // Check if this transaction matches an active subscription
                             val matchedSubscription = subscriptionRepository.matchTransactionToSubscription(
@@ -267,6 +270,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                             }
 
                             val rowId = transactionRepository.insertTransaction(finalEntity)
+                            rowWritten = true
                             if (rowId != -1L) {
                                 savedCount++
                                 if (BuildConfig.DEBUG) Log.d(TAG, "Saved new transaction with ID: $rowId${if (finalEntity.isRecurring) " (Recurring)" else ""}")
@@ -460,6 +464,9 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                                 if (BuildConfig.DEBUG) Log.d(TAG, "Transaction already exists (duplicate), skipping both transaction and balance update: ${entity.transactionHash}")
                             }
                         } catch (e: Exception) {
+                            // A failure after the row was written (balance, rule log) needs no rescan:
+                            // the row is there and the next scan skips the message.
+                            if (!rowWritten) saveFailures++
                             if (BuildConfig.DEBUG) Log.e(TAG, "Error saving transaction: ${e.message}")
                         } }
                     }
@@ -493,11 +500,18 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
             }
 
             // Every message in the window was handled: only now move the scan marker, so a
-            // cancelled or killed scan is picked up again by the next incremental scan.
-            userPreferencesRepository.setLastScanTimestamp(scanStartedAt)
-            if (window.isFull) {
-                userPreferencesRepository.setLastScanPeriod(scanMonths)
-                userPreferencesRepository.completeFullRescan(fullRescanToken)
+            // cancelled or killed scan is picked up again by the next incremental scan. If a
+            // message couldn't be saved, keep the old marker (and any pending full rescan) so the
+            // next scan reads it again; the worker still finishes, so a message that always fails
+            // can't make it loop.
+            if (saveFailures == 0) {
+                userPreferencesRepository.setLastScanTimestamp(scanStartedAt)
+                if (window.isFull) {
+                    userPreferencesRepository.setLastScanPeriod(scanMonths)
+                    userPreferencesRepository.completeFullRescan(fullRescanToken)
+                }
+            } else if (BuildConfig.DEBUG) {
+                Log.w(TAG, "$saveFailures message(s) not saved; the next scan reads this window again")
             }
 
             // Clean up old unrecognized SMS entries
