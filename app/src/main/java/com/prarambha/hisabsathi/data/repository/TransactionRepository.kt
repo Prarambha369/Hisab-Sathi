@@ -129,15 +129,39 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
             transactionDao.getTransactionByHash(transactionHash)
 
     /**
+     * Saves a transaction parsed from an SMS that [findExistingForSms] didn't find. The hash
+     * covers the day, not the time, so a wallet that sends the same text twice in one day gives
+     * both payments the same hash; the second one is then saved under [smsHash] instead of being
+     * dropped by the unique index.
+     */
+    suspend fun insertSmsTransaction(transaction: TransactionEntity): Long {
+        val smsTimestamp = transaction.smsTimestamp
+        val toSave = if (smsTimestamp != null &&
+            transactionDao.getTransactionByHash(transaction.transactionHash) != null
+        ) {
+            transaction.copy(transactionHash = smsHash(transaction.transactionHash, smsTimestamp))
+        } else {
+            transaction
+        }
+        return transactionDao.insertTransaction(toSave)
+    }
+
+    /**
      * The stored row for an SMS-parsed transaction, deleted ones included, so scans neither
      * duplicate it nor bring a deleted one back. Matches the current hash, then the legacy hash,
      * then the same SMS (sender, body and original SMS time): a parser update can change the
      * parsed fields that go into the hash, and the user can edit the date, but neither changes
-     * the SMS itself. Two wallet payments with identical text still differ by their SMS time.
+     * the SMS itself. Two wallet payments with identical text still differ by their SMS time:
+     * a hash match whose row has a different SMS time is another payment, which
+     * [insertSmsTransaction] saved under [smsHash].
      */
-    suspend fun findExistingForSms(entity: TransactionEntity, legacyHash: String): TransactionEntity? =
-        transactionDao.getTransactionByHash(entity.transactionHash)
-            ?: transactionDao.getTransactionByHash(legacyHash)
+    suspend fun findExistingForSms(entity: TransactionEntity, legacyHash: String): TransactionEntity? {
+        val smsTimestamp = entity.smsTimestamp
+        fun TransactionEntity.sameSms() =
+            smsTimestamp == null || this.smsTimestamp == null || this.smsTimestamp == smsTimestamp
+        return transactionDao.getTransactionByHash(entity.transactionHash)?.takeIf { it.sameSms() }
+            ?: smsTimestamp?.let { transactionDao.getTransactionByHash(smsHash(entity.transactionHash, it)) }
+            ?: transactionDao.getTransactionByHash(legacyHash)?.takeIf { it.sameSms() }
             ?: run {
                 val sender = entity.smsSender
                 val body = entity.smsBody
@@ -147,6 +171,7 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
                     sender, body, smsTimestamp, entity.dateTime.toLocalDate().toString()
                 )
             }
+    }
 
     suspend fun undoDeleteTransaction(transaction: TransactionEntity) {
         transactionDao.updateTransaction(transaction.copy(isDeleted = false))
@@ -399,6 +424,9 @@ class TransactionRepository @Inject constructor(private val transactionDao: Tran
          * so `IN (:ids)` lists are split. "Select all" on a long history easily passes 999.
          */
         const val SQLITE_ID_BATCH = 500
+
+        /** Hash for a second SMS whose day-based hash is already taken by another message. */
+        fun smsHash(hash: String, smsTimestamp: Long) = "$hash-$smsTimestamp"
 
         fun sqliteBatches(ids: Collection<Long>): List<List<Long>> =
             ids.distinct().chunked(SQLITE_ID_BATCH)

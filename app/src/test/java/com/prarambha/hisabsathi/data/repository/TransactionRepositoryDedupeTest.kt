@@ -34,11 +34,19 @@ class TransactionRepositoryDedupeTest {
     )
 
     /** A DAO holding [rows], answering the lookups the repository makes the way the SQL does. */
-    private fun dao(vararg rows: TransactionEntity): TransactionDao = Proxy.newProxyInstance(
+    private fun dao(vararg rows: TransactionEntity): TransactionDao = dao(rows.toMutableList())
+
+    private fun dao(rows: MutableList<TransactionEntity>): TransactionDao = Proxy.newProxyInstance(
         TransactionDao::class.java.classLoader, arrayOf(TransactionDao::class.java)
     ) { _, method, args ->
         when (method.name) {
             "getTransactionByHash" -> rows.firstOrNull { it.transactionHash == args[0] }
+            // Unique index on transaction_hash with OnConflictStrategy.IGNORE.
+            "insertTransaction" -> {
+                val row = args[0] as TransactionEntity
+                if (rows.any { it.transactionHash == row.transactionHash }) -1L
+                else { rows += row.copy(id = rows.size + 1L); rows.size.toLong() }
+            }
             "getTransactionBySms" -> rows.firstOrNull {
                 it.smsSender == args[0] && it.smsBody == args[1] &&
                     (it.smsTimestamp == args[2] ||
@@ -100,5 +108,37 @@ class TransactionRepositoryDedupeTest {
         val stored = row("hash-1", deleted = false, date = dayOne, smsTimestamp = null, body = walletText)
         val second = row("hash-2", deleted = false, date = dayTwo, smsTimestamp = millis(dayTwo), body = walletText)
         assertNull(TransactionRepository(dao(stored)).findExistingForSms(second, "legacy-2"))
+    }
+
+    // Same text twice on one day: the parser's day-based hash is the same for both.
+    private val dayHash = "khalti-day-hash"
+    private val morning = LocalDateTime.of(2026, 6, 1, 9, 0)
+    private val evening = LocalDateTime.of(2026, 6, 1, 19, 0)
+    private fun walletLoad(at: LocalDateTime) =
+        row(dayHash, deleted = false, date = at, smsTimestamp = millis(at), body = walletText)
+
+    @Test
+    fun `the same wallet text twice in one day is two payments`() = runBlocking {
+        val rows = mutableListOf<TransactionEntity>()
+        val repo = TransactionRepository(dao(rows))
+        for (at in listOf(morning, evening)) {
+            val load = walletLoad(at)
+            assertNull(repo.findExistingForSms(load, "legacy"))
+            assertTrue(repo.insertSmsTransaction(load) > 0)
+        }
+        assertEquals(2, rows.size)
+        // A rescan finds each one again instead of saving it twice.
+        assertEquals(millis(morning), repo.findExistingForSms(walletLoad(morning), "legacy")?.smsTimestamp)
+        assertEquals(millis(evening), repo.findExistingForSms(walletLoad(evening), "legacy")?.smsTimestamp)
+    }
+
+    @Test
+    fun `a deleted morning payment doesn't hide the evening one with the same text`() = runBlocking {
+        val rows = mutableListOf(walletLoad(morning).copy(id = 1, isDeleted = true))
+        val repo = TransactionRepository(dao(rows))
+        assertNull(repo.findExistingForSms(walletLoad(evening), "legacy"))
+        assertTrue(repo.insertSmsTransaction(walletLoad(evening)) > 0)
+        assertTrue(repo.findExistingForSms(walletLoad(morning), "legacy")!!.isDeleted)
+        assertEquals(false, repo.findExistingForSms(walletLoad(evening), "legacy")!!.isDeleted)
     }
 }

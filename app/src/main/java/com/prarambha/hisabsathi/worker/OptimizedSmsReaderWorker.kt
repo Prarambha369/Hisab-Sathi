@@ -269,7 +269,7 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                                 entityWithRules
                             }
 
-                            val rowId = transactionRepository.insertTransaction(finalEntity)
+                            val rowId = transactionRepository.insertSmsTransaction(finalEntity)
                             rowWritten = true
                             if (rowId != -1L) {
                                 savedCount++

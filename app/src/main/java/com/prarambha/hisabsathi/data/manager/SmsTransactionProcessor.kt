@@ -172,7 +172,7 @@ class SmsTransactionProcessor @Inject constructor(
                 entityWithRules
             }
 
-            val rowId = transactionRepository.insertTransaction(finalEntity)
+            val rowId = transactionRepository.insertSmsTransaction(finalEntity)
             if (rowId != -1L) {
                 if (BuildConfig.DEBUG) Log.d(TAG, "Saved new transaction with ID: $rowId${if (finalEntity.isRecurring) " (Recurring)" else ""}")
 
