@@ -500,6 +500,8 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                                 if (BuildConfig.DEBUG) Log.d(TAG, "Skipping duplicate unrecognized SMS from: ${sms.sender}")
                             }
                         } catch (e: Exception) {
+                            // Kept for the next scan, like a transaction that couldn't be saved.
+                            saveFailures++
                             if (BuildConfig.DEBUG) Log.e(TAG, "Error storing unrecognized SMS: ${e.message}")
                         }
                     }
