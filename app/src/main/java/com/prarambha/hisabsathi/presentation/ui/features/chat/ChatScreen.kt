@@ -72,6 +72,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -112,7 +113,10 @@ fun ChatScreen(
     onNavigateBack: () -> Unit
 ) {
     val messages by chatViewModel.messages.collectAsStateWithLifecycle()
-    val modelState by chatViewModel.modelState.collectAsStateWithLifecycle()
+    val localModelState by chatViewModel.modelState.collectAsStateWithLifecycle()
+    val cloud by chatViewModel.cloud.collectAsStateWithLifecycle()
+    // With bring-your-own-key on, chat doesn't need the on-device model.
+    val modelState = if (cloud.active) ModelState.READY else localModelState
     val uiState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val currentResponse by chatViewModel.currentResponse.collectAsStateWithLifecycle()
     val isDeveloperMode by chatViewModel.isDeveloperModeEnabled.collectAsStateWithLifecycle()
@@ -188,7 +192,8 @@ fun ChatScreen(
                 },
                 extraInfoCard = {
                     // Developer info card
-                    if(isDeveloperMode && messages.isNotEmpty()) {
+                    // Local model figures only; cloud chat uses its own prompt and the last messages.
+                    if(isDeveloperMode && messages.isNotEmpty() && !cloud.active) {
                         DeveloperInfoCard(
                             chatStats = chatStats,
                             modifier = Modifier.padding(end =Spacing.md)
@@ -202,6 +207,23 @@ fun ChatScreen(
         Box(
             modifier = modifier.fillMaxSize()
         ) {
+            if (cloud.active) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = paddingValues.calculateTopPadding() + Spacing.xs)
+                        .zIndex(1f),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                ) {
+                    Text(
+                        text = "Cloud: ${cloud.config.provider.label} · ${cloud.config.host}",
+                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
             when (modelState) {
                 ModelState.NOT_DOWNLOADED, ModelState.ERROR -> {
                     // Show existing messages if any, but disable input
@@ -457,7 +479,8 @@ fun ChatScreen(
 
                                 // Token limit warning
                                 AnimatedVisibility(
-                                    visible = chatStats.contextUsagePercent >= 80,
+                                    // Local model only: cloud chat sends just the last messages.
+                                    visible = !cloud.active && chatStats.contextUsagePercent >= 80,
                                     enter = expandVertically() + fadeIn(),
                                     exit = shrinkVertically() + fadeOut()
                                 ) {

@@ -131,6 +131,9 @@ fun AiModelsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                // Optional bring-your-own-key cloud chat (off until the user turns it on).
+                ByokSection()
                 Spacer(Modifier.height(110.dp))
             }
         }

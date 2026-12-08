@@ -238,7 +238,9 @@ import androidx.room.*
 
 ### Privacy & Security
 - **NEVER** log raw SMS content, account numbers, or PII to Logcat in release builds
-- **NEVER** transmit financial data to external servers. Sole exception: the IRD Bill Prize portal view sends a bill's details to `prize.ird.gov.np` only when the user presses Submit on IRD's own form (never auto-submit, never alter its requests, never bypass its Cloudflare check)
+- **NEVER** transmit financial data to external servers. Two exceptions, both started by the user:
+  1. The IRD Bill Prize portal view sends a bill's details to `prize.ird.gov.np` only when the user presses Submit on IRD's own form (never auto-submit, never alter its requests, never bypass its Cloudflare check).
+  2. Bring-your-own-key AI chat (`data/ai/byok/`): off by default; it sends anything only after the user saves their own API key and accepts `ByokDisclosure` for that exact host (changing the host withdraws consent). It covers the AI chat only. Bill scanning, categorisation and SMS parsing always stay on-device. What it sends is built by `ByokContext`: the chat (earlier messages too, including on-device answers) plus monthly totals, top categories, subscription cost and recent amounts by category. From saved data it never sends SMS text, account or card numbers, balances, phone numbers, or merchant and payee names. What the user types is sent as written, and everything passes `ByokProtocol.redact` (phone, card and account numbers, plain or with spaces or dashes). The provider URL must pass `ByokProtocol.baseUrlProblem` (HTTPS, no user info), so the host shown in the disclosure is the one contacted. If you change what `ByokContext` sends, update `ByokDisclosure` and `ByokContextTest` in the same change. The key is encrypted with an Android Keystore AES-GCM key (`ByokKeyStore`) and never backed up (`allowBackup="false"`). Providers: any OpenAI-compatible endpoint (HTTPS only) and Anthropic's Messages API.
 - Use `BuildConfig.DEBUG` guards for debug logging
 
 ---

@@ -101,7 +101,10 @@ More Nepali banks coming soon! [Request your bank →](https://github.com/Praram
 
 ## Privacy First
 
-All processing happens on your device using MediaPipe's LLM. Your financial data never leaves your phone. No servers, no uploads, no tracking. (The only exception is one you trigger: Bill Prize sends a bill to IRD's official portal when you press Submit there.)
+All processing happens on your device using MediaPipe's LLM. Your financial data never leaves your phone. No servers, no uploads, no tracking. The only exceptions are ones you trigger yourself:
+
+- **Bill Prize** sends a bill to IRD's official portal when you press Submit there.
+- **Your own AI key (optional, off by default).** In Settings → AI Models you can use your own OpenAI-compatible or Anthropic API key for the AI chat. Before it turns on, the app shows exactly what is sent and to which host: your chat (including earlier answers in it) plus a spending summary (totals, categories, subscription cost). From your saved data it never sends SMS text, account numbers, balances, or the names of shops or people you paid; what you type is sent as written, with long numbers masked. Chat shows a "Cloud" badge while it's on. SMS reading and bill scanning always stay on the phone.
 
 ## Screenshots
 

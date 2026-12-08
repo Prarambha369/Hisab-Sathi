@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.prarambha.hisabsathi.data.database.entity.ChatMessage
 import com.prarambha.hisabsathi.data.repository.LlmRepository
 import com.prarambha.hisabsathi.data.repository.ModelRepository
+import com.prarambha.hisabsathi.data.ai.byok.ByokSettings
+import com.prarambha.hisabsathi.data.ai.byok.ByokState
 import com.prarambha.hisabsathi.data.repository.ModelState
 import com.prarambha.hisabsathi.data.preferences.UserPreferencesRepository
 import com.prarambha.hisabsathi.utils.TokenUtils
@@ -26,10 +28,14 @@ import javax.inject.Inject
 class ChatViewModel @Inject constructor(
     private val llmRepository: LlmRepository,
     private val modelRepository: ModelRepository,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository,
+    byokSettings: ByokSettings,
 ) : ViewModel() {
     
     private val _contextMessage = MutableStateFlow<ChatMessage?>(null)
+
+    /** Bring-your-own-key state; when active, chat goes to the user's provider instead of the local model. */
+    val cloud: StateFlow<ByokState> = byokSettings.state
     
     val messages: StateFlow<List<ChatMessage>> = combine(
         llmRepository.getAllMessages(),
