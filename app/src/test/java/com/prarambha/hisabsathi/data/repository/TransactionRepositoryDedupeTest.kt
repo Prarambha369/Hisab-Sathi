@@ -45,7 +45,14 @@ class TransactionRepositoryDedupeTest {
             // index on transaction_hash with OnConflictStrategy.IGNORE.
             "insertSmsTransaction" -> {
                 val row = args[0] as TransactionEntity
-                val hash = SmsIdentity.hashToSave(row, rows.firstOrNull { it.transactionHash == row.transactionHash })
+                val t = row.smsTimestamp
+                val alreadySaved = t != null && rows.any {
+                    it.smsSender == row.smsSender && it.smsBody == row.smsBody &&
+                        SmsIdentity.sameSms(it.smsTimestamp, t) &&
+                        (it.smsTimestamp != null || it.dateTime.toLocalDate() == row.dateTime.toLocalDate())
+                }
+                val hash = if (alreadySaved) null
+                else SmsIdentity.hashToSave(row, rows.firstOrNull { it.transactionHash == row.transactionHash })
                 if (hash == null || rows.any { it.transactionHash == hash }) -1L
                 else { rows += row.copy(id = rows.size + 1L, transactionHash = hash); rows.size.toLong() }
             }
@@ -164,5 +171,17 @@ class TransactionRepositoryDedupeTest {
         val stored = row("old-hash", deleted = true, date = smsTime, smsTimestamp = millis(smsTime))
         val scanned = row("new-hash", deleted = false, date = smsTime, smsTimestamp = millis(smsTime.plusSeconds(30)))
         assertTrue(TransactionRepository(dao(stored)).findExistingForSms(scanned, "legacy")!!.isDeleted)
+    }
+
+    @Test
+    fun `the evening SMS saved by receiver and scan at once is kept once`() = runBlocking {
+        // The morning payment holds the day hash; both paths then save the evening SMS with
+        // slightly different times, so each would pick its own time-suffixed hash.
+        val rows = mutableListOf<TransactionEntity>()
+        val repo = TransactionRepository(dao(rows))
+        assertTrue(repo.insertSmsTransaction(walletLoad(morning)) > 0)
+        assertTrue(repo.insertSmsTransaction(walletLoad(evening)) > 0)
+        assertEquals(-1L, repo.insertSmsTransaction(walletLoad(evening.plusSeconds(20))))
+        assertEquals(2, rows.size)
     }
 }

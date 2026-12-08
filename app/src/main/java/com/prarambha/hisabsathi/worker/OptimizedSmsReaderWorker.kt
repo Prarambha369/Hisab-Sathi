@@ -581,7 +581,10 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 "${Telephony.Sms.DATE} ASC"
             )
 
-            cursor?.use {
+            // A null cursor means the provider failed, not an empty inbox: fail the scan so the
+            // markers and any pending full rescan stay as they are.
+            checkNotNull(cursor) { "SMS provider returned no cursor" }
+            cursor.use {
                 val idIndex = it.getColumnIndexOrThrow(Telephony.Sms._ID)
                 val addressIndex = it.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
                 val dateIndex = it.getColumnIndexOrThrow(Telephony.Sms.DATE)

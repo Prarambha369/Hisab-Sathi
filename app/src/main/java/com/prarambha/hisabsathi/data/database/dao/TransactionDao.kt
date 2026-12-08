@@ -179,10 +179,22 @@ interface TransactionDao {
     /**
      * Saves a transaction parsed from an SMS, deciding its hash in the same database
      * transaction so the receiver and a scan saving the same SMS at once can't both insert it.
-     * Returns -1 when the row holding the hash is this same SMS.
+     * Returns -1 when this same SMS is already saved (found again by sender, body and SMS time,
+     * which also covers a copy saved meanwhile under a time-suffixed hash).
      */
     @Transaction
     suspend fun insertSmsTransaction(transaction: TransactionEntity): Long {
+        val sender = transaction.smsSender
+        val body = transaction.smsBody
+        val smsTimestamp = transaction.smsTimestamp
+        if (!sender.isNullOrEmpty() && !body.isNullOrEmpty() && smsTimestamp != null &&
+            getTransactionBySms(
+                sender, body,
+                smsTimestamp - SmsIdentity.SAME_SMS_WINDOW_MS,
+                smsTimestamp + SmsIdentity.SAME_SMS_WINDOW_MS,
+                transaction.dateTime.toLocalDate().toString()
+            ) != null
+        ) return -1L
         val hash = SmsIdentity.hashToSave(transaction, getTransactionByHash(transaction.transactionHash))
             ?: return -1L
         return insertTransaction(transaction.copy(transactionHash = hash))
