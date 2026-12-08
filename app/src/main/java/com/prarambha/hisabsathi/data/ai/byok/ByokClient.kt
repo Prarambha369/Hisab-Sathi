@@ -12,6 +12,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
@@ -33,7 +34,7 @@ class ByokClient @Inject constructor() {
     }
 
     fun stream(config: ByokConfig, apiKey: String, turns: List<ChatTurn>): Flow<String> = flow {
-        require(config.baseUrl.startsWith("https://")) { "The provider URL must start with https://" }
+        ByokProtocol.baseUrlProblem(config.baseUrl)?.let { throw ByokException(it) }
         http.preparePost(ByokProtocol.endpoint(config)) {
             ByokProtocol.headers(config, apiKey).forEach { (name, value) -> header(name, value) }
             contentType(ContentType.Application.Json)
@@ -43,11 +44,21 @@ class ByokClient @Inject constructor() {
                 throw ByokException(ByokProtocol.errorMessage(response.status.value, response.bodyAsText()))
             }
             val channel = response.bodyAsChannel()
+            var completed = false
             while (true) {
-                val line = channel.readUTF8Line() ?: break
+                // Bounded, so a reply without line breaks can't fill the heap.
+                val line = try {
+                    channel.readUTF8Line(ByokProtocol.MAX_SSE_LINE)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw ByokException("The provider's reply couldn't be read.")
+                } ?: break
                 ByokProtocol.deltaText(config.provider, line)?.let { emit(it) }
                 ByokProtocol.streamProblem(config.provider, line)?.let { throw ByokException(it) }
+                if (ByokProtocol.isCompletion(config.provider, line)) completed = true
             }
+            if (!completed) throw ByokException("The reply was cut off before the provider finished.")
         }
     }
 }

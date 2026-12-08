@@ -14,10 +14,12 @@ object ByokDisclosure {
         • Your question and the earlier messages in this chat
         • A spending summary: this month's income and spending, top categories, top shops and services, how much your subscriptions cost, and recent amounts by category and day
 
-        Never sent:
+        Never sent from your saved data:
         • SMS text, account or card numbers, balances, or phone numbers
-        • Names of people you paid or who paid you (transfers are left out)
+        • Names of people you paid or who paid you (transfers and unrecognised names are left out)
         • Bill photos and anything outside the chat
+
+        What you type is sent as you wrote it, with long numbers such as phone and card numbers masked. Leave out names or details you don't want to share.
 
         ${config.host} handles this data under its own privacy policy and may keep it. You can turn this off or delete the key at any time; on-device chat keeps working without it.
     """.trimIndent()

@@ -81,4 +81,30 @@ class ByokProtocolTest {
             ByokProtocol.redact("- Dec 5, 1:30 PM: Bhatbhateni -रु 1,23,456.00 (Groceries)"))
         assertEquals("2026-12-05", ByokProtocol.redact("2026-12-05"))
     }
+
+    @Test
+    fun `formatted phone and card numbers are masked, dates are not`() {
+        assertEquals("Call •••", ByokProtocol.redact("Call 984-123-4567"))
+        assertEquals("Card •••", ByokProtocol.redact("Card 4111-1111-1111-1111"))
+        assertEquals("On 2026-12-05 paid NPR 1,200", ByokProtocol.redact("On 2026-12-05 paid NPR 1,200"))
+    }
+
+    @Test
+    fun `a URL whose shown host differs from the real one is rejected`() {
+        assertEquals(null, ByokProtocol.baseUrlProblem("https://api.openai.com/v1"))
+        assertTrue(ByokProtocol.baseUrlProblem("https://trusted.example:x@attacker.example/v1") != null)
+        assertTrue(ByokProtocol.baseUrlProblem("http://api.openai.com/v1") != null)
+        val tricky = ByokConfig(ByokProvider.OPENAI_COMPATIBLE, "https://trusted.example:x@attacker.example/v1", "m")
+        assertEquals("attacker.example", tricky.host)
+    }
+
+    @Test
+    fun `completion events are recognised`() {
+        val openAi = ByokProvider.OPENAI_COMPATIBLE
+        assertTrue(ByokProtocol.isCompletion(openAi, "data: [DONE]"))
+        assertTrue(ByokProtocol.isCompletion(openAi, """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"""))
+        assertFalse(ByokProtocol.isCompletion(openAi, """data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":null}]}"""))
+        assertTrue(ByokProtocol.isCompletion(ByokProvider.ANTHROPIC, """data: {"type":"message_stop"}"""))
+        assertFalse(ByokProtocol.isCompletion(ByokProvider.ANTHROPIC, """data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}"""))
+    }
 }

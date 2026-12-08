@@ -89,7 +89,8 @@ class LlmRepository @Inject constructor(
 
         // Check if this is the first message (no existing messages)
         val existingMessages = chatDao.getAllMessagesForContext()
-        val isNewChat = existingMessages.isEmpty()
+        // A chat started in cloud mode has messages but no local system prompt yet.
+        val isNewChat = existingMessages.none { it.isSystemPrompt }
         
         // If new chat, add system prompt first
         if (isNewChat) {
@@ -240,8 +241,9 @@ class LlmRepository @Inject constructor(
         var userMessageCount = 0
         var aiMessageCount = 0
         
-        // Add all conversation history (already in ASC order)
-        history.forEach { msg ->
+        // Add all conversation history (already in ASC order); the system prompt goes first even
+        // when it was added after messages sent in cloud mode.
+        history.sortedByDescending { it.isSystemPrompt }.forEach { msg ->
             when {
                 msg.isSystemPrompt -> {
                     systemPromptCount++

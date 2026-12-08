@@ -25,6 +25,8 @@ class ByokContextTest {
             tx("Bhatbhateni Supermarket", "1040", "Groceries", daysAgo = 3),
             tx("Ram Bahadur Thapa", "5000", "Transfers"),
             tx("Sita Sharma", "1200", "Miscellaneous"),
+            // A person saved under a real category: not a business the app recognises.
+            tx("Gita Karki", "4500", "Groceries"),
             tx("Unknown Merchant", "3500", "Shopping"),
             tx("9841234567 Load eSewa", "500", "Bills"),
             tx("Salary Mangsir 2083", "85000", "Salary", TransactionType.INCOME, 0),
@@ -48,7 +50,7 @@ class ByokContextTest {
 
     @Test
     fun `no payee names, transfer counterparties or phone numbers`() {
-        listOf("Ram", "Sita", "Hari", "Unknown Merchant", "9841234567", "Salary Mangsir").forEach {
+        listOf("Ram", "Sita", "Gita", "Hari", "Unknown Merchant", "9841234567", "Salary Mangsir").forEach {
             assertFalse("prompt leaks $it:\n$prompt", prompt.contains(it))
         }
     }

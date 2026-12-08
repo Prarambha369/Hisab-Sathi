@@ -2,6 +2,7 @@ package com.prarambha.hisabsathi.presentation.ui.features.settings.aimodels
 
 import androidx.lifecycle.ViewModel
 import com.prarambha.hisabsathi.data.ai.byok.ByokConfig
+import com.prarambha.hisabsathi.data.ai.byok.ByokProtocol
 import com.prarambha.hisabsathi.data.ai.byok.ByokProvider
 import com.prarambha.hisabsathi.data.ai.byok.ByokSettings
 import com.prarambha.hisabsathi.data.ai.byok.ByokState
@@ -19,7 +20,7 @@ class ByokViewModel @Inject constructor(
     /** Saves provider, URL, model and (if typed) a new key. Returns an error to show, or null. */
     fun save(provider: ByokProvider, baseUrl: String, model: String, newKey: String): String? {
         val url = baseUrl.trim().ifEmpty { provider.defaultBaseUrl }
-        if (!url.startsWith("https://")) return "The URL must start with https://"
+        ByokProtocol.baseUrlProblem(url)?.let { return it }
         if (model.isBlank()) return "Enter a model name"
         if (newKey.isBlank() && !state.value.hasKey) return "Paste your API key"
         settings.setConfig(ByokConfig(provider, url, model.trim()))

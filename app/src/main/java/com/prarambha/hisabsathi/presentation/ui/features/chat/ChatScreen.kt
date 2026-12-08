@@ -478,7 +478,8 @@ fun ChatScreen(
 
                                 // Token limit warning
                                 AnimatedVisibility(
-                                    visible = chatStats.contextUsagePercent >= 80,
+                                    // Local model only: cloud chat sends just the last messages.
+                                    visible = !cloud.active && chatStats.contextUsagePercent >= 80,
                                     enter = expandVertically() + fadeIn(),
                                     exit = shrinkVertically() + fadeOut()
                                 ) {

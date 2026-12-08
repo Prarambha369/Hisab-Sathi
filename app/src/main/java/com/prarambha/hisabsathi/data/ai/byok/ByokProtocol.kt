@@ -26,8 +26,11 @@ data class ByokConfig(
     val baseUrl: String,
     val model: String,
 ) {
-    /** Host shown to the user as where their data goes. */
-    val host: String get() = baseUrl.substringAfter("://").substringBefore('/').substringBefore(':')
+    /**
+     * Host shown to the user as where their data goes: the one the request actually contacts.
+     * [ByokProtocol.baseUrlProblem] rejects URLs where the two could differ (user info).
+     */
+    val host: String get() = runCatching { java.net.URI(baseUrl).host }.getOrNull().orEmpty()
 }
 
 enum class ChatRole { SYSTEM, USER, ASSISTANT }
@@ -38,6 +41,23 @@ data class ChatTurn(val role: ChatRole, val text: String)
 object ByokProtocol {
     const val MAX_OUTPUT_TOKENS = 1024
     const val ANTHROPIC_VERSION = "2026-10-21"
+
+    /** Longest stream line accepted; real events are a few hundred bytes. */
+    const val MAX_SSE_LINE = 1 shl 20
+
+    /**
+     * Why [url] can't be used as a provider base URL, or null if it can. It must be HTTPS with a
+     * plain host and no user info, so the host the user consents to is the host that gets the key.
+     */
+    fun baseUrlProblem(url: String): String? {
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return "That URL isn't valid"
+        return when {
+            !uri.scheme.equals("https", ignoreCase = true) -> "The URL must start with https://"
+            uri.rawUserInfo != null -> "The URL can't contain a user name or password (user@host)"
+            uri.host.isNullOrBlank() -> "The URL needs a host name"
+            else -> null
+        }
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -106,15 +126,34 @@ object ByokProtocol {
         }?.takeIf { it.isNotEmpty() }
     }
 
-    /** 7+ digits in a row (optionally split by single spaces, as card numbers are). Dates use dashes. */
-    private val LONG_NUMBER = Regex("""\d(?: ?\d){6,}""")
+    /** 7+ digits in a row, optionally split by single spaces or dashes (984-123-4567, 4111-1111-...). */
+    private val LONG_NUMBER = Regex("""\d(?:[ -]?\d){6,}""")
+    private val ISO_DATE = Regex("""\d{4}-\d{1,2}-\d{1,2}""")
 
     /**
-     * Masks phone, account and card numbers that can appear in merchant or payee names (for
-     * example "9841234567 Load eSewa") before text leaves the phone. Amounts like 1,23,456.00 and
-     * dates keep their separators and stay readable.
+     * Masks phone, account and card numbers, written plainly or with spaces or dashes (for
+     * example "9841234567 Load eSewa" or "984-123-4567"), before text leaves the phone. Amounts
+     * like 1,23,456.00 and dates such as 2026-12-05 stay readable.
      */
-    fun redact(text: String): String = LONG_NUMBER.replace(text, "•••")
+    fun redact(text: String): String =
+        LONG_NUMBER.replace(text) { m -> if (ISO_DATE.matches(m.value)) m.value else "•••" }
+
+    /**
+     * Whether this stream line is the provider's end-of-reply event: `[DONE]` or a finish reason
+     * (OpenAI-compatible), or `message_stop` (Anthropic). A stream that ends without one was cut off.
+     */
+    fun isCompletion(provider: ByokProvider, line: String): Boolean {
+        if (!line.startsWith("data:")) return false
+        val data = line.removePrefix("data:").trim()
+        if (provider == ByokProvider.OPENAI_COMPATIBLE && data == "[DONE]") return true
+        val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return false
+        return when (provider) {
+            ByokProvider.OPENAI_COMPATIBLE -> runCatching {
+                obj["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("finish_reason")?.jsonPrimitive?.contentOrNull
+            }.getOrNull() != null
+            ByokProvider.ANTHROPIC -> obj["type"]?.jsonPrimitive?.contentOrNull == "message_stop"
+        }
+    }
 
     /** A short, key-free message from a provider's JSON error body. */
     fun errorMessage(status: Int, body: String): String {
