@@ -1,20 +1,10 @@
 <a name="top"></a>
 [![Hisab Sathi Banner](banner.png)](https://github.com/Prarambha369/Hisab-Sathi)
 
-[//]: # ([![GitHub stars]&#40;https://img.shields.io/github/stars/sarim2000/pennywiseai-tracker?style=social&#41;]&#40;https://github.com/Prarambha369/Hisab-Sathi&#41;)
 [![License](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-8.0+-3DDC84)](https://developer.android.com/about/versions/oreo)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3.0-7F52FF)](https://kotlinlang.org/)
 [![Privacy](https://img.shields.io/badge/AI-100%25_On--Device-FF6B6B)](https://developers.google.com/mediapipe)
-
-[//]: # ([![Downloads]&#40;https://img.shields.io/badge/Downloads-100+-green&#41;]&#40;https://play.google.com/store/apps/details?id=com.pennywiseai.tracker&#41;)
-
-[//]: # ([![F-Droid]&#40;https://img.shields.io/f-droid/v/com.pennywiseai.tracker?color=1976d2&#41;]&#40;https://f-droid.org/packages/com.pennywiseai.tracker/&#41;)
-[//]: # ([![GitHub release]&#40;https://img.shields.io/github/v/release/sarim2000/pennywiseai-tracker&#41;]&#40;https://github.com/Prarambha369/Hisab-Sathi/releases&#41;)
-
-[//]: # ([![GitHub last commit]&#40;https://img.shields.io/github/last-commit/sarim2000/pennywiseai-tracker&#41;]&#40;https://github.com/Prarambha369/Hisab-Sathi/commits&#41;)
-
-[//]: # ([![Discord]&#40;https://img.shields.io/badge/Discord-Join_Community-5865F2&#41;]&#40;https://discord.gg/H3xWeMWjKQ&#41;)
 
 ## Hisab Sathi (हिसाब साथी) — Nepal's Private SMS-Powered Expense Tracker
 
@@ -31,34 +21,9 @@ Hisab Sathi is a comprehensive financial tracking manager designed for Nepal. It
 
 **Our privacy promise:** your SMS are read and understood on your phone, by an AI model that runs on your phone. There is no Hisab Sathi server and no account to sign up for: no uploads, no analytics, no ads. Backups are files you export and keep yourself.
 
-
-[//]: # ()
-[//]: # (⭐ **Star us on GitHub — join 100+ supporters!**)
-
-[//]: # ()
-[//]: # ([![Share]&#40;https://img.shields.io/badge/share-000000?logo=x&logoColor=white&#41;]&#40;https://x.com/intent/tweet?text=Check%20out%20PennyWise%20AI%20-%20Privacy-first%20expense%20tracker%20with%20on-device%20AI:%20https://github.com/Prarambha369/Hisab-Sathi%20%23Android%20%23PrivacyFirst%20%23OnDeviceAI&#41;)
-
-[//]: # ([![Share]&#40;https://img.shields.io/badge/share-0A66C2?logo=linkedin&logoColor=white&#41;]&#40;https://www.linkedin.com/sharing/share-offsite/?url=https://github.com/Prarambha369/Hisab-Sathi&#41;)
-
-[//]: # ([![Share]&#40;https://img.shields.io/badge/share-FF4500?logo=reddit&logoColor=white&#41;]&#40;https://www.reddit.com/submit?title=PennyWise%20AI%20-%20Privacy-first%20expense%20tracker&url=https://github.com/Prarambha369/Hisab-Sathi&#41;)
-
-[//]: # ([![Share]&#40;https://img.shields.io/badge/share-0088CC?logo=telegram&logoColor=white&#41;]&#40;https://t.me/share/url?url=https://github.com/Prarambha369/Hisab-Sathi&text=Check%20out%20PennyWise%20AI&#41;)
-
 ## Overview
 
 **Hisab Sathi (हिसाब साथी)** - Your Nepali Financial Companion. For Android users in Nepal who want comprehensive financial tracking — automatic expense tracking from bank SMS, manual cash entry, budgeting, clean categories, subscription detection, and clear insights. Supporting all major Nepali banks and digital wallets with NPR currency.
-
-[//]: # (<a href="https://play.google.com/store/apps/details?id=com.pennywiseai.tracker">)
-
-[//]: # (  <img src="https://img.shields.io/badge/GET_IT_ON-Google_Play-00875F?style=for-the-badge&logo=google-play&logoColor=white" alt="Get it on Google Play" />)
-
-[//]: # (</a>)
-
-[//]: # (<a href="https://f-droid.org/packages/com.pennywiseai.tracker">)
-
-[//]: # (  <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">)
-
-[//]: # (</a>)
 
 ### How it works
 
@@ -307,15 +272,11 @@ Please review our [Security Policy](SECURITY.md) for how to report vulnerabiliti
 
 This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification. Contributions of any kind welcome!
 
-[//]: # (## Star History)
-
-[//]: # ([![Star History Chart]&#40;https://api.star-history.com/svg?repos=sarim2000/pennywiseai-tracker&type=Date&#41;]&#40;https://star-history.com/#sarim2000/pennywiseai-tracker&Date&#41;)
-
 ## Acknowledgements
 
 Special thanks to the following projects and resources:
 
-- **[PennyWise AI](https://github.com/Prarambha369/Hisab-Sathi)** - The base and inspiration of this project.
+- **[PennyWise AI](https://github.com/sarim2000/pennywiseai-tracker)** - The base and inspiration of this project.
 - **[Microsoft Fluent Emojis](https://github.com/microsoft/fluentui-emoji)** - Beautiful emojis used for category icons.
 - **[Haze](https://chrisbanes.github.io/haze/latest/)** - Applied for stunning blur effects.
 - **[Compose Charts](https://github.com/ehsannarmani/ComposeCharts)** - Used for creating animated charts and graphs.
